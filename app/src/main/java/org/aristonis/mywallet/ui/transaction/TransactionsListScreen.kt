@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -105,8 +106,8 @@ fun TransactionsListScreen(
 }
 
 /**
- * The date bar stays fixed under the app bar while the days scroll beneath it, so narrowing or
- * stepping the dates never means scrolling back to the top first.
+ * The date bar and the filters are the first item of the list, so they scroll away with the days and
+ * leave the screen's height to the rows; the app bar alone stays fixed.
  *
  * An entry just saved outside the dates gets a snackbar naming its day, with an action that moves the
  * dates onto it. [onShowSavedEntry] and [onSavedEntryMessageDone] report how the snackbar ended.
@@ -156,32 +157,31 @@ internal fun TransactionsListContent(
         topBar = {
             WalletTopAppBar(title = stringResource(R.string.transactions_title))
         },
-        bottomBar = {
-            // Reserve the action's height outside the scrolling ledger so a visible row never sits
-            // behind it; the list still has its own clearance after the final row.
-            Box(
-                modifier = Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(
-                    horizontal = dimensions.screenPadding,
-                    vertical = dimensions.relatedGap,
-                ),
-                contentAlignment = Alignment.CenterEnd,
+        floatingActionButton = {
+            // The list has clearance after its final row so it can scroll above the action.
+            // Primary, as Home draws the same button.
+            ExtendedFloatingActionButton(
+                onClick = onAddTransaction,
+                modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
             ) {
-                // Primary, as the frame draws the main action and as Home draws the same button.
-                ExtendedFloatingActionButton(
-                    onClick = onAddTransaction,
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ) {
-                    Icon(imageVector = WalletIcons.Add, contentDescription = null)
-                    Text(
-                        text = stringResource(R.string.home_add_transaction),
-                        modifier = Modifier.padding(start = dimensions.relatedGap),
-                    )
-                }
+                Icon(imageVector = WalletIcons.Add, contentDescription = null)
+                Text(
+                    text = stringResource(R.string.home_add_transaction),
+                    modifier = Modifier.padding(start = dimensions.relatedGap),
+                )
             }
         },
     ) { innerPadding ->
-        Column(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
+        TransactionsBody(
+            state = state,
+            modifier = Modifier.padding(innerPadding).fillMaxSize(),
+            listBottomPadding = dimensions.screenPadding + dimensions.extendedFabHeight + dimensions.relatedGap,
+            onOpenTransaction = onOpenTransaction,
+            onRetry = onRetry,
+            onLoadMore = onLoadMore,
+        ) {
             CompactDateWindowBar(
                 window = state.window,
                 actions = windowActions,
@@ -189,13 +189,6 @@ internal fun TransactionsListContent(
             )
             TransactionFilterBar(state.filter, onType, { showFilters = true },
                 Modifier.padding(horizontal = dimensions.screenPadding))
-            TransactionsBody(
-                state = state,
-                listBottomPadding = dimensions.screenPadding,
-                onOpenTransaction = onOpenTransaction,
-                onRetry = onRetry,
-                onLoadMore = onLoadMore,
-            )
         }
     }
 }
@@ -235,6 +228,11 @@ private fun SavedOutsideSnackbar(
     }
 }
 
+/**
+ * The date bar and the filters lead the list in every state. They scroll away with the rows to give
+ * small and landscape screens their height back, yet other dates and filters can still be chosen when
+ * a read failed or came back empty.
+ */
 @Composable
 private fun TransactionsBody(
     state: TransactionsUiState,
@@ -242,104 +240,110 @@ private fun TransactionsBody(
     onOpenTransaction: (Long) -> Unit,
     onRetry: () -> Unit,
     onLoadMore: () -> Unit,
-) {
-    val dimensions = WalletTheme.dimensions
-    when {
-        state.isLoading -> AristonisLoader(Modifier.fillMaxSize())
-
-        // Said in place of the list, under the date bar, so other dates can still be chosen; an empty
-        // message here would claim there is nothing to show, which is not known.
-        state.loadFailed -> Column(modifier = Modifier.fillMaxSize().padding(dimensions.screenPadding)) {
-            // A row the app cannot read gets its own wording (the data is safe, other dates may show);
-            // any other failure is the generic one.
-            val message = when (val failure = state.loadFailure) {
-                null, UiMessage.DataUnreadable -> stringResource(R.string.transactions_data_unreadable)
-                else -> failure.text()
-            }
-            LoadFailedState(message = message, onRetry = onRetry)
-        }
-
-        // An empty filter is not an empty wallet: inviting a first transaction while the user's
-        // history sits just outside the chosen dates would read as lost data.
-        state.sections.isEmpty() -> Column(modifier = Modifier.fillMaxSize().padding(dimensions.screenPadding)) {
-            EmptyState(message = state.emptyFilterText())
-        }
-
-        else -> TransactionDays(
-            sections = state.sections,
-            listBottomPadding = listBottomPadding,
-            hasMore = state.hasMore,
-            isLoadingMore = state.isLoadingMore,
-            rowCount = state.rowCount,
-            onOpenTransaction = onOpenTransaction,
-            onLoadMore = onLoadMore,
-        )
-    }
-}
-
-/**
- * The rows, keyed by entry id so the list keeps its place while pages arrive and entries change.
- * While [hasMore], a last item stands for the rows not loaded yet: it only composes when the end of
- * the list comes into view, and asks for the next page then. It asks again whenever a page has
- * finished loading and it is still in view, including after a request that was turned away.
- */
-@Composable
-private fun TransactionDays(
-    sections: List<TransactionSection>,
-    listBottomPadding: Dp,
-    hasMore: Boolean,
-    isLoadingMore: Boolean,
-    rowCount: Int,
-    onOpenTransaction: (Long) -> Unit,
-    onLoadMore: () -> Unit,
     modifier: Modifier = Modifier,
+    filters: @Composable () -> Unit,
 ) {
     val dimensions = WalletTheme.dimensions
     // Every header in the list shares one formatter, and "is this the current year" is decided once
     // for the whole list rather than re-derived per row.
     val formatDay = rememberDayFormatter(currentYear = LocalDate.now().year)
 
-    // The final row needs scrollable space beyond the measured FAB, including at large font sizes.
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier,
         contentPadding = PaddingValues(bottom = listBottomPadding),
     ) {
-        sections.forEach { section ->
-            stickyHeader(key = "day-${section.date}") {
-                DayHeader(text = dayHeaderText(section, formatDay))
-            }
-            items(section.rows, key = { it.id }) { row ->
-                Column(
-                    Modifier.fillMaxWidth().padding(
-                        start = dimensions.screenPadding,
-                        end = dimensions.screenPadding,
-                        bottom = dimensions.relatedGap,
-                    ).background(
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        shape = MaterialTheme.shapes.medium,
-                    ).border(
-                        width = TRANSACTION_CARD_BORDER_WIDTH,
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                        shape = MaterialTheme.shapes.medium,
-                    ),
-                ) {
-                    TransactionRowItem(row = row, onClick = { onOpenTransaction(row.id) })
+        item(key = FILTERS_KEY) { Column(Modifier.fillParentMaxWidth()) { filters() } }
+        when {
+            state.isLoading -> item(key = STATUS_KEY) { AristonisLoader(Modifier.fillParentMaxSize()) }
+
+            // Said in place of the rows, under the filters, so other dates can still be chosen; an empty
+            // message here would claim there is nothing to show, which is not known.
+            state.loadFailed -> item(key = STATUS_KEY) {
+                Column(modifier = Modifier.fillParentMaxWidth().padding(dimensions.screenPadding)) {
+                    // A row the app cannot read gets its own wording (the data is safe, other dates may show);
+                    // any other failure is the generic one.
+                    val message = when (val failure = state.loadFailure) {
+                        null, UiMessage.DataUnreadable -> stringResource(R.string.transactions_data_unreadable)
+                        else -> failure.text()
+                    }
+                    LoadFailedState(message = message, onRetry = onRetry)
                 }
             }
+
+            // An empty filter is not an empty wallet: inviting a first transaction while the user's
+            // history sits just outside the chosen dates would read as lost data.
+            state.sections.isEmpty() -> item(key = STATUS_KEY) {
+                Column(modifier = Modifier.fillParentMaxWidth().padding(dimensions.screenPadding)) {
+                    EmptyState(message = state.emptyFilterText())
+                }
+            }
+
+            else -> transactionDays(state, formatDay, onOpenTransaction, onLoadMore)
         }
-        if (hasMore) {
-            item(key = NEXT_PAGE_KEY) {
-                val currentOnLoadMore by rememberUpdatedState(onLoadMore)
-                LaunchedEffect(rowCount, isLoadingMore) {
-                    if (!isLoadingMore) currentOnLoadMore()
-                }
-                Box(modifier = Modifier.fillMaxWidth().padding(dimensions.screenPadding), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
+    }
+}
+
+/**
+ * The rows, keyed by entry id so the list keeps its place while pages arrive and entries change.
+ * While the state has more rows, a last item stands for the rows not loaded yet: it only composes when
+ * the end of the list comes into view, and asks for the next page then. It asks again whenever a page
+ * has finished loading and it is still in view, including after a request that was turned away.
+ */
+private fun LazyListScope.transactionDays(
+    state: TransactionsUiState,
+    formatDay: (LocalDate) -> String,
+    onOpenTransaction: (Long) -> Unit,
+    onLoadMore: () -> Unit,
+) {
+    state.sections.forEach { section ->
+        stickyHeader(key = "day-${section.date}") {
+            DayHeader(text = dayHeaderText(section, formatDay))
+        }
+        items(section.rows, key = { it.id }) { row ->
+            TransactionCard(row = row, onClick = { onOpenTransaction(row.id) })
+        }
+    }
+    if (state.hasMore) {
+        item(key = NEXT_PAGE_KEY) {
+            val currentOnLoadMore by rememberUpdatedState(onLoadMore)
+            LaunchedEffect(state.rowCount, state.isLoadingMore) {
+                if (!state.isLoadingMore) currentOnLoadMore()
+            }
+            Box(
+                modifier = Modifier.fillMaxWidth().padding(WalletTheme.dimensions.screenPadding),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator()
             }
         }
     }
 }
+
+@Composable
+private fun TransactionCard(row: TransactionRow, onClick: () -> Unit) {
+    val dimensions = WalletTheme.dimensions
+    Column(
+        Modifier.fillMaxWidth().padding(
+            start = dimensions.screenPadding,
+            end = dimensions.screenPadding,
+            bottom = dimensions.relatedGap,
+        ).background(
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            shape = MaterialTheme.shapes.medium,
+        ).border(
+            width = TRANSACTION_CARD_BORDER_WIDTH,
+            color = MaterialTheme.colorScheme.outlineVariant,
+            shape = MaterialTheme.shapes.medium,
+        ),
+    ) {
+        TransactionRowItem(row = row, onClick = onClick)
+    }
+}
+
+private const val FILTERS_KEY = "filters"
+
+/** Key of the loading, failed or empty content that stands in place of the rows. */
+private const val STATUS_KEY = "status"
 
 /** Key of the item that stands for the rows not loaded yet; no entry id can take it. */
 private const val NEXT_PAGE_KEY = "next-page"

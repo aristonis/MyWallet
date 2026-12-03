@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -117,8 +119,14 @@ class HomeScreenTest {
             }
         }
 
-        val owed = compose.onNodeWithContentDescription(text(R.string.home_i_owe), substring = true).performScrollTo().getBoundsInRoot()
+        val owedNode = compose.onNodeWithContentDescription(text(R.string.home_i_owe), substring = true).performScrollTo()
         val add = compose.onNodeWithText(text(R.string.home_add_transaction)).getBoundsInRoot()
+        // The button floats over the list, so a row can stop under it; the list must have room to lift it clear.
+        val overlap = (owedNode.getBoundsInRoot().bottom - add.top).coerceAtLeast(0.dp)
+        compose.onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollBy) {
+            it(0f, with(compose.density) { overlap.toPx() })
+        }
+        val owed = owedNode.assertIsDisplayed().getBoundsInRoot()
         assertTrue("The I owe text must clear the Add action", owed.bottom <= add.top || owed.top >= add.bottom)
     }
 

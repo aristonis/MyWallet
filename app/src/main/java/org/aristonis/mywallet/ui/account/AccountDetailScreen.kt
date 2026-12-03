@@ -8,13 +8,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -24,8 +28,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -41,7 +48,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -56,6 +62,7 @@ import org.aristonis.mywallet.ui.components.StatusTone
 import org.aristonis.mywallet.ui.components.WalletTopAppBar
 import org.aristonis.mywallet.ui.format.bidiIsolate
 import org.aristonis.mywallet.ui.format.rememberDayFormatter
+import org.aristonis.mywallet.ui.icons.WalletIcons
 import org.aristonis.mywallet.ui.message.UiMessage
 import org.aristonis.mywallet.ui.message.text
 import org.aristonis.mywallet.ui.theme.WalletTheme
@@ -84,18 +91,6 @@ private fun entryTag(id: Long) = "account-detail-entry-$id"
 /** Key of the item that stands for the entries not loaded yet; no entry id can take it. */
 private const val LOAD_MORE_KEY = "load-more"
 
-/**
- * Text-adjusted widths below which side-by-side content stacks. Dividing by the font scale first
- * means a phone with large text stacks even though its dp width has not changed.
- */
-/** From this text scale the stacked action buttons move into the list. */
-private const val LARGE_TEXT_SCALE = 1.5f
-private val ACTIONS_ROW_WIDTH = 300.dp
-private val CREDIT_ACTIONS_ROW_WIDTH = 420.dp
-
-/** Whether the action buttons no longer fit side by side at this width and text size. */
-private fun actionsStacked(isCredit: Boolean, width: Dp, fontScale: Float): Boolean =
-    width / fontScale < if (isCredit) CREDIT_ACTIONS_ROW_WIDTH else ACTIONS_ROW_WIDTH
 private val CREDIT_CELLS_ROW_WIDTH = 300.dp
 
 /** OpenType tabular figures, as [MoneyText] draws them, so the hero is measured as it will be drawn. */
@@ -131,11 +126,12 @@ internal fun AccountDetailScreen(
 
 /**
  * The account page, stateless. A credit account shows its credit block and Pay card; every account
- * shows Add transaction and Edit account. [onOpenEntry] is called with an entry id.
+ * shows Add transaction as the floating action and Edit account in the app bar. [onOpenEntry] is called
+ * with an entry id.
  *
  * Loading, a missing account and a failed read are three different screens, and none of them shows
- * a balance: a zero there would read as a real figure. The actions sit below the list rather than
- * over it, so the last entry can always be scrolled clear of them.
+ * a balance: a zero there would read as a real figure. The list ends with clearance for the floating
+ * action, so the last entry can always be scrolled clear of it.
  */
 @Composable
 internal fun AccountDetailContent(
@@ -151,46 +147,59 @@ internal fun AccountDetailContent(
 ) {
     val header = state.header
     val failure = state.loadFailure
-    val fontScale = LocalDensity.current.fontScale
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        // Stacked buttons at large text take about half the screen, so there they follow the entries
-        // instead of sitting over them; otherwise they stay pinned where the thumb is.
-        val stacked = header != null && actionsStacked(header.credit != null, maxWidth, fontScale)
-        val actionsInList = stacked && fontScale >= LARGE_TEXT_SCALE
-        val actions: @Composable () -> Unit = {
-            // Only an account that was read has anything to act on.
-            if (header != null) {
-                AccountActions(
-                    isCredit = header.credit != null,
-                    canAddEntries = !header.archived,
-                    stacked = stacked,
-                    onAddTransaction = onAddTransaction,
-                    onPayCard = onPayCard,
-                    onEditAccount = onEditAccount,
-                )
+    val dimensions = WalletTheme.dimensions
+    Scaffold(
+        topBar = {
+            WalletTopAppBar(
+                title = header?.name ?: stringResource(R.string.account_detail_title),
+                onBack = onBack,
+                actions = {
+                    // Only an account that was read has anything to edit.
+                    if (header != null) {
+                        IconButton(onClick = onEditAccount, modifier = Modifier.testTag(TAG_EDIT)) {
+                            Icon(
+                                imageVector = WalletIcons.Edit,
+                                contentDescription = stringResource(R.string.account_detail_edit),
+                            )
+                        }
+                    }
+                },
+            )
+        },
+        floatingActionButton = {
+            // An archived account cannot take new entries; the form would open with no account.
+            if (header != null && !header.archived) {
+                // Primary, as Home draws the same button.
+                ExtendedFloatingActionButton(
+                    onClick = onAddTransaction,
+                    modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                        .testTag(TAG_ADD),
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ) {
+                    Icon(imageVector = WalletIcons.Add, contentDescription = null)
+                    Text(
+                        text = stringResource(R.string.account_detail_add),
+                        modifier = Modifier.padding(start = dimensions.relatedGap),
+                    )
+                }
             }
-        }
-        Scaffold(
-            topBar = {
-                WalletTopAppBar(title = header?.name ?: stringResource(R.string.account_detail_title), onBack = onBack)
-            },
-            bottomBar = { if (!actionsInList) actions() },
-        ) { innerPadding ->
-            val body = Modifier.padding(innerPadding).fillMaxSize()
-            when {
-                header != null -> AccountDetailList(
-                    state = state,
-                    header = header,
-                    onOpenEntry = onOpenEntry,
-                    onLoadMore = onLoadMore,
-                    onManageRates = onManageRates,
-                    footer = if (actionsInList) actions else null,
-                    modifier = body,
-                )
-                failure != null -> ReadFailure(failure = failure, onRetry = onRetry, modifier = body)
-                state.notFound -> NotFound(modifier = body)
-                else -> Loading(modifier = body)
-            }
+        },
+    ) { innerPadding ->
+        val body = Modifier.padding(innerPadding).fillMaxSize()
+        when {
+            header != null -> AccountDetailList(
+                state = state,
+                header = header,
+                onOpenEntry = onOpenEntry,
+                onLoadMore = onLoadMore,
+                onManageRates = onManageRates,
+                onPayCard = onPayCard,
+                modifier = body,
+            )
+            failure != null -> ReadFailure(failure = failure, onRetry = onRetry, modifier = body)
+            state.notFound -> NotFound(modifier = body)
+            else -> Loading(modifier = body)
         }
     }
 }
@@ -249,7 +258,7 @@ private fun AccountDetailList(
     onOpenEntry: (Long) -> Unit,
     onLoadMore: () -> Unit,
     onManageRates: () -> Unit,
-    footer: (@Composable () -> Unit)?,
+    onPayCard: () -> Unit,
     modifier: Modifier,
 ) {
     val dimensions = WalletTheme.dimensions
@@ -261,7 +270,7 @@ private fun AccountDetailList(
             start = dimensions.screenPadding,
             end = dimensions.screenPadding,
             top = dimensions.screenPadding,
-            bottom = dimensions.sectionGap,
+            bottom = dimensions.sectionGap + dimensions.extendedFabHeight + dimensions.relatedGap,
         ),
     ) {
         item(key = "hero") { AccountBalanceHero(header, Modifier.testTag(TAG_BALANCE)) }
@@ -276,6 +285,18 @@ private fun AccountDetailList(
         }
         header.credit?.let { credit ->
             item(key = "credit") { CreditBlock(credit, Modifier.padding(top = dimensions.regionGap)) }
+            // Like Add transaction, paying needs an account that can take entries.
+            if (!header.archived) {
+                item(key = "pay-card") {
+                    FilledTonalButton(
+                        onClick = onPayCard,
+                        modifier = Modifier.fillMaxWidth().padding(top = dimensions.regionGap)
+                            .heightIn(min = dimensions.minTouchTarget).testTag(TAG_PAY_CARD),
+                    ) {
+                        Text(stringResource(R.string.account_detail_pay_card))
+                    }
+                }
+            }
         }
         if (header.archived) {
             item(key = "archived") {
@@ -311,7 +332,6 @@ private fun AccountDetailList(
                 LoadMore(rowCount = state.entries.size, isLoadingMore = state.isLoadingMore, onLoadMore = onLoadMore)
             }
         }
-        if (footer != null) item(key = "actions") { footer() }
     }
 }
 
@@ -501,63 +521,6 @@ private fun LoadMore(rowCount: Int, isLoadingMore: Boolean, onLoadMore: () -> Un
                 modifier = Modifier.heightIn(min = dimensions.minTouchTarget).testTag(TAG_LOAD_MORE),
             ) {
                 Text(stringResource(R.string.account_detail_load_more))
-            }
-        }
-    }
-}
-
-/**
- * Add transaction leads; Pay card follows for a credit account; Edit account is the quiet one. They
- * share a row when the text-adjusted width allows and stack full width otherwise, so no label is
- * squeezed onto two lines at large text.
- */
-@Composable
-private fun AccountActions(
-    isCredit: Boolean,
-    canAddEntries: Boolean,
-    stacked: Boolean,
-    onAddTransaction: () -> Unit,
-    onPayCard: () -> Unit,
-    onEditAccount: () -> Unit,
-) {
-    val dimensions = WalletTheme.dimensions
-    // Child screens clear the system navigation bar themselves; a Scaffold bottom bar does not.
-    Box(
-        Modifier.fillMaxWidth().navigationBarsPadding()
-            .padding(horizontal = dimensions.screenPadding, vertical = dimensions.relatedGap),
-    ) {
-        val target = Modifier.heightIn(min = dimensions.minTouchTarget)
-        val add = stringResource(R.string.account_detail_add)
-        val pay = stringResource(R.string.account_detail_pay_card)
-        val edit = stringResource(R.string.account_detail_edit)
-        if (stacked) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(dimensions.relatedGap)) {
-                // An archived account cannot take new entries; the form would open with no account.
-                if (canAddEntries) {
-                    Button(onClick = onAddTransaction, modifier = target.fillMaxWidth().testTag(TAG_ADD)) { Text(add) }
-                }
-                if (isCredit && canAddEntries) {
-                    FilledTonalButton(onClick = onPayCard, modifier = target.fillMaxWidth().testTag(TAG_PAY_CARD)) {
-                        Text(pay)
-                    }
-                }
-                TextButton(onClick = onEditAccount, modifier = target.fillMaxWidth().testTag(TAG_EDIT)) { Text(edit) }
-            }
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(dimensions.relatedGap),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (canAddEntries) {
-                    Button(onClick = onAddTransaction, modifier = target.weight(1f).testTag(TAG_ADD)) { Text(add) }
-                }
-                if (isCredit && canAddEntries) {
-                    FilledTonalButton(onClick = onPayCard, modifier = target.weight(1f).testTag(TAG_PAY_CARD)) {
-                        Text(pay)
-                    }
-                }
-                TextButton(onClick = onEditAccount, modifier = target.testTag(TAG_EDIT)) { Text(edit) }
             }
         }
     }

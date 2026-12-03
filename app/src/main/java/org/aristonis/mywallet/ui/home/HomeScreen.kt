@@ -117,27 +117,22 @@ internal fun HomeContent(
                 }
             }
         },
-        bottomBar = {
+        floatingActionButton = {
             // Recording a transaction is the primary action, so it gets the FAB. Adding an account is
             // a rarer, setup-time action, so it lives behind Manage.
-            Box(
-                Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                    .padding(dimensions.screenPadding),
-                contentAlignment = Alignment.CenterEnd,
+            // Primary, not primaryContainer: the balance card above already uses the container color,
+            // and the one main action must stand apart from it.
+            ExtendedFloatingActionButton(
+                onClick = onAddTransaction,
+                modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
             ) {
-                // Primary, not primaryContainer: the balance card above already uses the container color,
-                // and the one main action must stand apart from it, as the frame draws it.
-                ExtendedFloatingActionButton(
-                    onClick = onAddTransaction,
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ) {
-                    Icon(imageVector = WalletIcons.Add, contentDescription = null)
-                    Text(
-                        text = stringResource(R.string.home_add_transaction),
-                        modifier = Modifier.padding(start = dimensions.relatedGap),
-                    )
-                }
+                Icon(imageVector = WalletIcons.Add, contentDescription = null)
+                Text(
+                    text = stringResource(R.string.home_add_transaction),
+                    modifier = Modifier.padding(start = dimensions.relatedGap),
+                )
             }
         },
     ) { innerPadding ->
@@ -145,7 +140,12 @@ internal fun HomeContent(
         // accounts get a real height instead of asking for the sum of all their rows.
         LazyColumn(
             modifier = Modifier.padding(innerPadding).fillMaxSize(),
-            contentPadding = PaddingValues(dimensions.screenPadding),
+            contentPadding = PaddingValues(
+                start = dimensions.screenPadding,
+                top = dimensions.screenPadding,
+                end = dimensions.screenPadding,
+                bottom = dimensions.screenPadding + dimensions.extendedFabHeight + dimensions.relatedGap,
+            ),
         ) {
             // A failed read has no figure coming, so no spinner promising one; the message below says why.
             if (!state.loadFailed) {

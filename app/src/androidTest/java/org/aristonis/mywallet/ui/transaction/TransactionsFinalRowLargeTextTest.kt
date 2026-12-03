@@ -8,6 +8,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -81,8 +83,10 @@ class TransactionsFinalRowLargeTextTest {
             }
         }
 
-        // The header occupies index 0; scroll the final row as far as the list allows.
-        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(rows.size)
+        // The filters and the day header come first; scroll the final row as far as the list allows.
+        // The type chips scroll sideways and take index scrolls too; the ledger is the vertical one.
+        compose.onNode(hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .performScrollToIndex(rows.size + 1)
         val amount = compose.onNodeWithText("123,456.78 KWD", substring = true, useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot
         val add = compose.onNodeWithText("Add transaction").fetchSemanticsNode().boundsInRoot

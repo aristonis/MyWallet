@@ -308,15 +308,11 @@ class AccountDetailScreenTest {
         compose.onNodeWithTag("account-detail-entry-12").assertIsDisplayed()
     }
 
-    @Test fun atDoubleTextTheActionsFollowTheEntriesInsteadOfCoveringThem() {
+    @Test fun atDoubleTextTheActionsStayReachableWithoutScrolling() {
         showNarrowAtDoubleText(populated(rows = 12))
 
-        // Stacked at this size, the buttons would take about half the screen if they stayed pinned.
-        compose.onNodeWithTag("account-detail-add").assertDoesNotExist()
-        scrollTo("account-detail-add")
-
         compose.onNodeWithTag("account-detail-add").assertIsDisplayed()
-        compose.onNodeWithTag("account-detail-edit").assertExists()
+        compose.onNodeWithTag("account-detail-edit").assertIsDisplayed()
     }
 
     @Test fun twelveDigitNativeAmountIsFullyVisibleAtNarrowWidthAndDoubleTextSize() {

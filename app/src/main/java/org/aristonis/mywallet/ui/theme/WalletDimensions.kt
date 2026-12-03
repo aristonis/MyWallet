@@ -18,6 +18,7 @@ data class WalletDimensions(
     val iconContentGap: Dp = 16.dp,
     val minTouchTarget: Dp = 48.dp,
     val fieldHeight: Dp = 56.dp,
+    val extendedFabHeight: Dp = 56.dp,
 )
 
 internal val SignedWalletDimensions = WalletDimensions()
