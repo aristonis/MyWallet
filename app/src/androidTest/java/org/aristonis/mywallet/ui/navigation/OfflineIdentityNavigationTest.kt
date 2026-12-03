@@ -1,5 +1,7 @@
 package org.aristonis.mywallet.ui.navigation
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -10,6 +12,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.aristonis.mywallet.ui.settings.NoBrowserUriHandler
 import org.aristonis.mywallet.ui.theme.MyWalletTheme
 import org.junit.Rule
 import org.junit.Test
@@ -24,9 +27,13 @@ class OfflineIdentityNavigationTest {
     @Test
     fun settingsOpensPrivacyAndSupportAndBackReturnsToSettings() {
         compose.setContent {
-            MyWalletTheme(dynamicColor = false) {
-                nav = rememberNavController()
-                WalletNavHost(navController = nav)
+            // Privacy opens the site in the browser; with no browser it falls back to the offline page
+            // this test walks through.
+            CompositionLocalProvider(LocalUriHandler provides NoBrowserUriHandler) {
+                MyWalletTheme(dynamicColor = false) {
+                    nav = rememberNavController()
+                    WalletNavHost(navController = nav)
+                }
             }
         }
 
