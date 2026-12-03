@@ -18,7 +18,14 @@ import org.aristonis.mywallet.domain.usecase.fake.FakeDebtRepository
 import org.aristonis.mywallet.domain.usecase.fake.FakeEntryRepository
 import org.aristonis.mywallet.domain.usecase.fake.FakeFxRepository
 import org.aristonis.mywallet.domain.usecase.fake.FakeLedgerQueries
+import org.aristonis.mywallet.domain.ledger.EntryHeader
+import org.aristonis.mywallet.domain.ledger.EntryParts
+import org.aristonis.mywallet.domain.ledger.Leg
+import org.aristonis.mywallet.domain.ledger.LegRole
+import org.aristonis.mywallet.domain.ledger.LegTarget
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.math.BigDecimal
@@ -145,5 +152,37 @@ class ObserveDebtsTest {
         val ali = snapshot.byPerson.active.first { it.name == "Ali" }
         assertEquals(setOf(1L, 2L), ali.timeline.map { it.debtId }.toSet())
         assertEquals(1, snapshot.byPerson.active.first { it.name == "Bob" }.timeline.size)
+    }
+
+    @Test fun anUnreadableEntryOnOnePersonsDebtKeepsTheListLoadedAndOnlyThatPersonLosesTheirHistory() = runTest {
+        val ali = queryDebt(1).copy(counterparty = "Ali")
+        val bob = queryDebt(2).copy(counterparty = "Bob")
+        val entries = FakeEntryRepository(listOf(opening(ali, "10"), opening(bob, "4")))
+        entries.seedRaw(EntryParts(EntryHeader(9, "FROM_THE_FUTURE", queryDay, null),
+            listOf(Leg(LegRole.DEBT, 0, LegTarget.Debt(ali.id, ali.side), Money.of("3", "USD")))))
+        val snapshot = ObserveDebts(FakeDebtRepository(listOf(ali, bob)), FakeLedgerQueries(entries),
+            FakeFxRepository(queryFx()), entries, MutableStateFlow(queryDay))().first()
+
+        val people = snapshot.byPerson.active.associateBy { it.name }
+        assertEquals(setOf("Ali", "Bob"), people.keys)
+        assertTrue(people.getValue("Ali").isHistoryUnavailable)
+        assertTrue(people.getValue("Ali").timeline.isEmpty())
+        assertNull(people.getValue("Ali").lines.single().iOweFigures)
+        assertFalse(people.getValue("Bob").isHistoryUnavailable)
+        assertEquals(listOf(2L), people.getValue("Bob").timeline.map { it.entry.id })
+        assertEquals(Money.of("13", "USD"), people.getValue("Ali").lines.single().iOwe?.remaining)
+        assertEquals(listOf(9L), snapshot.unreadable.map { it.id })
+    }
+
+    @Test fun anUnreadableEntryTouchingOnlyDebtsThatAreNotShownIsNeitherReportedNorFlagged() = runTest {
+        val ali = queryDebt(1).copy(counterparty = "Ali")
+        val entries = FakeEntryRepository(listOf(opening(ali, "10")))
+        entries.seedRaw(EntryParts(EntryHeader(9, "FROM_THE_FUTURE", queryDay, null),
+            listOf(Leg(LegRole.DEBT, 0, LegTarget.Debt(77, DebtSide.I_OWE), Money.of("3", "USD")))))
+        val snapshot = ObserveDebts(FakeDebtRepository(listOf(ali)), FakeLedgerQueries(entries),
+            FakeFxRepository(queryFx()), entries, MutableStateFlow(queryDay))().first()
+
+        assertTrue(snapshot.unreadable.isEmpty())
+        assertFalse(snapshot.byPerson.active.single().isHistoryUnavailable)
     }
 }

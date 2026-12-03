@@ -63,6 +63,8 @@ data class DebtTotalsText(
     val iOwe: String,
     val net: String,
     val missingCurrencies: List<String> = emptyList(),
+    /** Some person's entries could not be read, so their balance is shown but could not be cross-checked. */
+    val includesUncheckedBalance: Boolean = false,
 )
 
 /** One person; [key] is the stable name key the list uses to keep rows in place. */
@@ -71,8 +73,12 @@ data class DebtPersonCard(
     val name: String,
     val lines: List<DebtCurrencyLine>,
     val totals: DebtTotalsText,
+    /** Filled only while the history is open; a closed card carries just [historyCount] for its header. */
     val history: List<DebtHistoryItem> = emptyList(),
+    val historyCount: Int = history.size,
     val isHistoryExpanded: Boolean = false,
+    /** An entry on one of this person's debts could not be read; balances are right, the rest is withheld. */
+    val isHistoryUnavailable: Boolean = false,
 ) {
     /** A single plain line already says everything; totals only help when there is something to add up. */
     val showsTotals: Boolean

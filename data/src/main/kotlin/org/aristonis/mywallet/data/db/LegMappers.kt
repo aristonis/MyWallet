@@ -10,6 +10,8 @@ import org.aristonis.mywallet.domain.ledger.LegTarget
 import org.aristonis.mywallet.domain.model.DebtSide
 import org.aristonis.mywallet.domain.model.Money
 import org.aristonis.mywallet.domain.model.Transaction
+import org.aristonis.mywallet.domain.port.DebtHistory
+import org.aristonis.mywallet.domain.port.UnreadableDebtEntry
 import java.math.BigDecimal
 
 /**
@@ -34,7 +36,22 @@ data class StoredEntry(
  *
  * @throws WalletException.UnreadableRow for the first entry whose kind or legs cannot be read.
  */
-fun EntryRangeRows.toTransactions(): List<Transaction> {
+fun EntryRangeRows.toTransactions(): List<Transaction> = decode { failure, _ -> throw failure }
+
+/**
+ * The same read, but an entry that cannot be read is listed with the debts its legs point at instead
+ * of stopping the read. The raw leg rows carry the debt id even when the entry's kind or amounts do
+ * not decode, so the debts an unreadable entry touches are still known.
+ */
+fun EntryRangeRows.toDebtHistory(): DebtHistory {
+    val unreadable = ArrayList<UnreadableDebtEntry>()
+    val entries = decode { failure, debtIds -> unreadable += UnreadableDebtEntry(failure, debtIds) }
+    return DebtHistory(entries, unreadable)
+}
+
+private inline fun EntryRangeRows.decode(
+    onUnreadable: (WalletException.UnreadableRow, Set<Long>) -> Unit,
+): List<Transaction> {
     val deductionLinesByEntry = deductionLines.groupBy { it.entryId }
     val transactions = ArrayList<Transaction>(headers.size)
     var next = 0
@@ -42,12 +59,16 @@ fun EntryRangeRows.toTransactions(): List<Transaction> {
         val first = next
         while (next < legs.size && legs[next].entryId == header.id) next++
         val until = next
-        val parts = header.parts {
-            val entryLegs = ArrayList<Leg>(until - first)
-            for (index in first until until) entryLegs += legs[index].toLeg()
-            entryLegs
+        try {
+            val parts = header.parts {
+                val entryLegs = ArrayList<Leg>(until - first)
+                for (index in first until until) entryLegs += legs[index].toLeg()
+                entryLegs
+            }
+            transactions += header.read(parts, deductionLinesByEntry[header.id].orEmpty())
+        } catch (failure: WalletException.UnreadableRow) {
+            onUnreadable(failure, (first until until).mapNotNull { legs[it].debtId }.toSet())
         }
-        transactions += header.read(parts, deductionLinesByEntry[header.id].orEmpty())
     }
     // Both lists come from one snapshot in the same order, so a leg left over is a bug in the read.
     check(next == legs.size) { "leg ${legs[next].legId} of entry ${legs[next].entryId} matches no header" }

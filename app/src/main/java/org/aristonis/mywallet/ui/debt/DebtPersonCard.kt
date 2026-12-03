@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -43,10 +44,15 @@ internal fun DebtScreenTotalsCard(totals: DebtTotalsText, onManageRates: () -> U
             verticalArrangement = Arrangement.spacedBy(WalletTheme.dimensions.relatedGap)) {
             TotalsRows(totals, MaterialTheme.typography.titleMedium)
             if (totals.missingCurrencies.isNotEmpty()) {
-                StatusCard(StatusTone.WARNING, notIncludedText(totals))
+                StatusCard(StatusTone.WARNING, notIncludedText(totals), Modifier.testTag(DebtsTestTags.NOT_INCLUDED))
                 TextButton(onClick = onManageRates, modifier = Modifier.heightIn(min = WalletTheme.dimensions.minTouchTarget)) {
                     Text(stringResource(R.string.debts_manage_rates))
                 }
+            }
+            // The balance itself is still counted; the warning says it could not be checked against its entries.
+            if (totals.includesUncheckedBalance) {
+                StatusCard(StatusTone.WARNING, stringResource(R.string.debts_unchecked_balance),
+                    Modifier.testTag(DebtsTestTags.UNCHECKED_BALANCE))
             }
         }
     }
@@ -65,6 +71,7 @@ internal fun DebtPersonCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     Card(
+        modifier = Modifier.testTag(DebtsTestTags.person(person.key)),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = scheme.surfaceContainer, contentColor = scheme.onSurface),
         border = BorderStroke(1.dp, scheme.outlineVariant),
@@ -93,7 +100,13 @@ internal fun DebtPersonCard(
                     }
                 }
             }
-            if (person.history.isNotEmpty()) {
+            if (person.isHistoryUnavailable) {
+                HorizontalDivider(color = scheme.outlineVariant)
+                Text(stringResource(R.string.debts_history_unavailable),
+                    modifier = Modifier.padding(horizontal = WalletTheme.dimensions.cardPadding)
+                        .testTag(DebtsTestTags.historyUnavailable(person.key)),
+                    style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+            } else if (person.historyCount > 0) {
                 HorizontalDivider(color = scheme.outlineVariant)
                 DebtHistorySection(person, onToggleHistory, onOpenHistoryEntry)
             }
@@ -105,10 +118,10 @@ internal fun DebtPersonCard(
 private fun CurrencyBlock(line: DebtCurrencyLine, onOpenDebt: (Long) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(WalletTheme.dimensions.relatedGap)) {
         line.owedToMe?.let {
-            SideBlock(SideLabels.OWED_TO_ME, it, WalletTheme.colors.income, onOpenDebt)
+            SideBlock(R.string.debts_owed_to_me, it, WalletTheme.colors.income, onOpenDebt)
         }
         line.iOwe?.let {
-            SideBlock(SideLabels.I_OWE, it, WalletTheme.colors.expense, onOpenDebt)
+            SideBlock(R.string.debts_i_owe, it, WalletTheme.colors.expense, onOpenDebt)
         }
         line.netDisplay?.let { net ->
             Row(Modifier.fillMaxWidth().padding(horizontal = WalletTheme.dimensions.cardPadding),
@@ -121,33 +134,40 @@ private fun CurrencyBlock(line: DebtCurrencyLine, onOpenDebt: (Long) -> Unit) {
     }
 }
 
-/** The words for one side's figures; each side says what happened in its own terms. */
-private enum class SideLabels(val original: Int, val paidBack: Int, val remaining: Int) {
-    I_OWE(R.string.debts_borrowed, R.string.debts_paid_back, R.string.debts_i_still_owe),
-    OWED_TO_ME(R.string.debts_lent, R.string.debts_collected, R.string.debts_still_owed_to_me),
+/**
+ * The remaining amount is neutral once a side is settled: nothing is owed any more, so the owe and
+ * owed-to-me colours would claim a balance that is gone. An overpaid side keeps the error colour.
+ */
+internal fun remainingColor(state: DebtState, isBelowZero: Boolean, tone: Color, error: Color): Color = when {
+    isBelowZero -> error
+    state == DebtState.SETTLED -> Color.Unspecified
+    else -> tone
 }
 
 /**
- * One debt: what it started as, what came back, what was written off and what is left. The whole
- * block is the tap target, so a thumb finds it at any font size and TalkBack reads it as one item.
+ * One debt: its side as a header, then what it started as, what came back, what was written off and
+ * what is left, in the same words as the single-debt page. The whole block is the tap target, so a
+ * thumb finds it at any font size and TalkBack reads it as one item.
  */
 @Composable
-private fun SideBlock(labels: SideLabels, side: DebtSideLine, tone: Color, onOpenDebt: (Long) -> Unit) {
+private fun SideBlock(sideLabel: Int, side: DebtSideLine, tone: Color, onOpenDebt: (Long) -> Unit) {
     val formatDate = rememberDateFormatter()
     Column(
         Modifier.fillMaxWidth().heightIn(min = WalletTheme.dimensions.minTouchTarget)
             .clickable(role = Role.Button) { onOpenDebt(side.debtId) }
+            .testTag(DebtsTestTags.side(side.debtId))
             .padding(horizontal = WalletTheme.dimensions.cardPadding, vertical = WalletTheme.dimensions.grid),
         verticalArrangement = Arrangement.spacedBy(WalletTheme.dimensions.grid),
     ) {
+        Text(stringResource(sideLabel), style = MaterialTheme.typography.titleSmall)
         side.overview?.let { overview ->
-            FigureRow(stringResource(labels.original), overview.original)
-            FigureRow(stringResource(labels.paidBack), overview.paidBack)
-            overview.writtenOff?.let { FigureRow(stringResource(R.string.debts_written_off), it) }
+            FigureRow(stringResource(R.string.debt_original_w2), overview.original)
+            FigureRow(stringResource(R.string.debt_repaid_w2), overview.paidBack)
+            overview.writtenOff?.let { FigureRow(stringResource(R.string.debt_written_off_w2), it) }
         }
         FigureRow(
-            stringResource(labels.remaining), DebtFigure(side.amountDisplay, side.inMainCurrencyHint),
-            emphasis = true, color = if (side.isBelowZero) MaterialTheme.colorScheme.error else tone,
+            stringResource(R.string.debt_remaining_w2), DebtFigure(side.amountDisplay, side.inMainCurrencyHint),
+            emphasis = true, color = remainingColor(side.state, side.isBelowZero, tone, MaterialTheme.colorScheme.error),
         )
         // Open is the normal case and says nothing; only a state that needs attention gets a word.
         if (side.state != DebtState.OPEN) DebtStateLabel(side.state, Modifier)

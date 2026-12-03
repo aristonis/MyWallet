@@ -40,6 +40,7 @@ import org.aristonis.mywallet.domain.port.CategoryRoleRepository
 import org.aristonis.mywallet.domain.port.CurrencyRepository
 import org.aristonis.mywallet.domain.port.DebtLeg
 import org.aristonis.mywallet.domain.port.DebtRepository
+import org.aristonis.mywallet.domain.port.DebtHistory
 import org.aristonis.mywallet.domain.port.EntryKey
 import org.aristonis.mywallet.domain.port.EntryRepository
 import org.aristonis.mywallet.domain.port.FxRepository
@@ -188,9 +189,9 @@ internal class FakeEntryRepository(initial: List<Transaction> = emptyList()) : E
         all.filter { entry -> entry.toParts().legs.any { (it.target as? LegTarget.Debt)?.id == debtId } }
     }
 
-    override fun observeOnAnyDebt(): Flow<List<Transaction>> = items.map { all ->
-        all.filter { entry -> entry.toParts().legs.any { it.target is LegTarget.Debt } }
-            .sortedWith(compareByDescending<Transaction> { it.date }.thenByDescending { it.id })
+    override fun observeOnAnyDebt(): Flow<DebtHistory> = items.map { all ->
+        DebtHistory(all.filter { entry -> entry.toParts().legs.any { it.target is LegTarget.Debt } }
+            .sortedWith(compareByDescending<Transaction> { it.date }.thenByDescending { it.id }))
     }
 
     override suspend fun entryIdsOnDebt(debtId: Long, excludingKinds: Set<String>): List<Long> =

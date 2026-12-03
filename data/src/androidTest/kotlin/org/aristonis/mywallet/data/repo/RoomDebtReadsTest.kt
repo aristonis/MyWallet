@@ -69,7 +69,7 @@ class RoomDebtReadsTest {
         val older = entries.insert(opening(first.id, "12", day.minusDays(1)))
         val newer = entries.insert(opening(second.id, "7"))
         entries.insert(Transaction.Expense(accountId = 1, amount = Money.of("3", "USD"), categoryId = 1, date = day))
-        assertEquals(listOf(newer, older), entries.observeOnAnyDebt().first().map { it.id })
+        assertEquals(listOf(newer, older), entries.observeOnAnyDebt().first().entries.map { it.id })
     }
 
     @Test fun unreadableUnrelatedRowsAreNotReadByEitherDebtQuery() = runTest {
@@ -80,6 +80,20 @@ class RoomDebtReadsTest {
         db.openHelper.writableDatabase.execSQL("UPDATE entry_legs SET amount = 'broken' WHERE entryId = ?", arrayOf(bad))
         assertEquals(listOf(wanted), entries.observeOnDebt(chosen.id).first().map { it.id })
         assertEquals(listOf(Money.of("12", "USD")), ledger.debtLegs(setOf(chosen.id)).map { it.amount })
+    }
+
+    @Test fun anyDebtHistoryNamesAnUnreadableEntryWithItsDebtAndKeepsReadingTheRest() = runTest {
+        val ali = debt("Ali")
+        val omar = debt("Omar")
+        val good = entries.insert(opening(omar.id, "3"))
+        val bad = entries.insert(opening(ali.id, "12"))
+        db.openHelper.writableDatabase.execSQL("UPDATE entry_legs SET amount = 'broken' WHERE entryId = ?", arrayOf(bad))
+
+        val history = entries.observeOnAnyDebt().first()
+
+        assertEquals(listOf(good), history.entries.map { it.id })
+        assertEquals(listOf(bad), history.unreadable.map { it.error.id })
+        assertEquals(setOf(ali.id), history.unreadable.single().debtIds)
     }
 
     @Test fun malformedRequestedDebtLegFailsWithTheOwningEntry() = runTest {

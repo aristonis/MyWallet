@@ -57,6 +57,8 @@ data class PersonDebts(
     val isSettled: Boolean,
     /** Every entry on any of this person's debts, newest first. */
     val timeline: List<DebtTimelineEntry> = emptyList(),
+    /** True when an entry on one of this person's debts could not be read, so no history or breakdown is shown. */
+    val isHistoryUnavailable: Boolean = false,
 )
 
 /** The Debts screen view: people with open balances, settled people, and the screen totals. */

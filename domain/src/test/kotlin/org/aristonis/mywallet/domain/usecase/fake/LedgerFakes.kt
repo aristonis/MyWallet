@@ -18,7 +18,9 @@ import org.aristonis.mywallet.domain.model.TransactionFilter
 import org.aristonis.mywallet.domain.service.TransactionFilterMatch
 import org.aristonis.mywallet.domain.port.AccountLeg
 import org.aristonis.mywallet.domain.port.CategoryLeg
+import org.aristonis.mywallet.domain.port.DebtHistory
 import org.aristonis.mywallet.domain.port.DebtLeg
+import org.aristonis.mywallet.domain.port.UnreadableDebtEntry
 import org.aristonis.mywallet.domain.port.EntryKey
 import org.aristonis.mywallet.domain.port.EntryRepository
 import org.aristonis.mywallet.domain.port.LedgerQueries
@@ -55,8 +57,18 @@ class FakeEntryRepository(initial: List<Transaction> = emptyList()) : EntryRepos
             .sortedWith(NEWEST_FIRST).map(::read)
     }
 
-    override fun observeOnAnyDebt(): Flow<List<Transaction>> = store.map { rows ->
-        rows.filter { row -> row.legs.any { it.target is LegTarget.Debt } }.sortedWith(NEWEST_FIRST).map(::read)
+    override fun observeOnAnyDebt(): Flow<DebtHistory> = store.map { rows ->
+        val onDebts = rows.filter { row -> row.legs.any { it.target is LegTarget.Debt } }.sortedWith(NEWEST_FIRST)
+        val unreadable = mutableListOf<UnreadableDebtEntry>()
+        val entries = onDebts.mapNotNull { row ->
+            try {
+                read(row)
+            } catch (error: WalletException.UnreadableRow) {
+                unreadable += UnreadableDebtEntry(error, row.legs.mapNotNull { (it.target as? LegTarget.Debt)?.id }.toSet())
+                null
+            }
+        }
+        DebtHistory(entries, unreadable)
     }
 
     override suspend fun entryIdsOnDebt(debtId: Long, excludingKinds: Set<String>): List<Long> =

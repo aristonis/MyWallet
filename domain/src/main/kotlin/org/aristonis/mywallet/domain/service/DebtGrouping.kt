@@ -26,10 +26,12 @@ object DebtGrouping {
         snapshot: FxSnapshot,
         nameOrder: Comparator<String> = String.CASE_INSENSITIVE_ORDER,
         history: List<Transaction> = emptyList(),
+        unreadableDebtIds: Set<Long> = emptySet(),
     ): DebtsByPerson {
         val converter = CurrencyConverter(snapshot.baseCurrencyCode, snapshot.ratesToBase, snapshot.decimalPlaces)
+        val index = DebtTimeline.byDebt(history)
         val people = summaries.groupBy { it.debt.key }
-            .map { (key, debts) -> person(key, debts, snapshot, converter, history) }
+            .map { (key, debts) -> person(key, debts, snapshot, converter, index, unreadableDebtIds) }
             .sortedWith(
                 compareBy<PersonDebts, String>(nameOrder) { it.name }
                     .thenBy { it.key.value }
@@ -50,10 +52,13 @@ object DebtGrouping {
         debts: List<DebtSummary>,
         snapshot: FxSnapshot,
         converter: CurrencyConverter,
-        history: List<Transaction>,
+        index: Map<Long, List<Transaction>>,
+        unreadableDebtIds: Set<Long>,
     ): PersonDebts {
+        // Balances come from debt legs and stay exact; only what is built from decoded entries is withheld.
+        val isHistoryUnavailable = debts.any { it.debt.id in unreadableDebtIds }
         val lines = debts.groupBy { it.debt.currencyCode }.toSortedMap()
-            .map { (code, inCurrency) -> line(code, inCurrency, snapshot, converter, history) }
+            .map { (code, inCurrency) -> line(code, inCurrency, snapshot, converter, index, isHistoryUnavailable) }
         return PersonDebts(
             key = key,
             // The oldest debt's spelling is the one the user typed first, so the name does not flip
@@ -62,9 +67,11 @@ object DebtGrouping {
             lines = lines,
             totals = totals(snapshot.baseCurrencyCode, lines),
             isSettled = debts.all { it.state == DebtState.SETTLED },
-            timeline = DebtTimeline.build(debts.map { it.debt.id }.toSet(), history) { amount ->
-                if (snapshot.hasRateFor(amount.currencyCode)) converter.convert(amount, snapshot.baseCurrencyCode) else null
-            },
+            timeline = if (isHistoryUnavailable) emptyList() else
+                DebtTimeline.build(debts.map { it.debt.id }.toSet(), index) { amount ->
+                    if (snapshot.hasRateFor(amount.currencyCode)) converter.convert(amount, snapshot.baseCurrencyCode) else null
+                },
+            isHistoryUnavailable = isHistoryUnavailable,
         )
     }
 
@@ -73,7 +80,8 @@ object DebtGrouping {
         debts: List<DebtSummary>,
         snapshot: FxSnapshot,
         converter: CurrencyConverter,
-        history: List<Transaction>,
+        index: Map<Long, List<Transaction>>,
+        isHistoryUnavailable: Boolean,
     ): PersonDebtLine {
         val iOwe = single(debts, DebtSide.I_OWE, code)
         val owedToMe = single(debts, DebtSide.OWED_TO_ME, code)
@@ -86,8 +94,8 @@ object DebtGrouping {
         fun inBase(a: DebtAmounts) = DebtAmounts(
             converter.convert(a.original, base), converter.convert(a.repaid, base), converter.convert(a.writtenOff, base),
         )
-        fun figures(summary: DebtSummary?): DebtFigures? = summary?.let {
-            val amounts = DebtAmountsFromHistory.calculate(it.debt.id, code, history)
+        fun figures(summary: DebtSummary?): DebtFigures? = summary?.takeUnless { isHistoryUnavailable }?.let {
+            val amounts = DebtAmountsFromHistory.calculate(it.debt.id, code, index[it.debt.id].orEmpty())
             DebtFigures(
                 amounts = amounts,
                 amountsInBase = if (hasRate) inBase(amounts) else null,

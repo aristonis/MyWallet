@@ -9,6 +9,7 @@ import org.aristonis.mywallet.data.db.EntryDao
 import org.aristonis.mywallet.data.db.EntryEntity
 import org.aristonis.mywallet.data.db.WalletDatabase
 import org.aristonis.mywallet.data.db.toRows
+import org.aristonis.mywallet.data.db.toDebtHistory
 import org.aristonis.mywallet.data.db.toTransactions
 import org.aristonis.mywallet.domain.error.WalletException
 import org.aristonis.mywallet.domain.ledger.toParts
@@ -16,6 +17,7 @@ import org.aristonis.mywallet.domain.model.DateRange
 import org.aristonis.mywallet.domain.model.Transaction
 import org.aristonis.mywallet.domain.model.TransactionFilter
 import org.aristonis.mywallet.domain.port.AccountEntryReader
+import org.aristonis.mywallet.domain.port.DebtHistory
 import org.aristonis.mywallet.domain.port.EntryKey
 import org.aristonis.mywallet.domain.port.EntryRepository
 import java.time.LocalDate
@@ -53,9 +55,9 @@ class RoomEntryRepository(
         }
 
     /** One read of every entry on any debt, so the debts list does not open a flow per debt. */
-    override fun observeOnAnyDebt(): Flow<List<Transaction>> =
+    override fun observeOnAnyDebt(): Flow<DebtHistory> =
         database.invalidationTracker.createFlow(*ENTRY_READ_TABLES).conflate().map {
-            dao.readOnAnyDebt().toTransactions()
+            dao.readOnAnyDebt().toDebtHistory()
         }
 
     /**

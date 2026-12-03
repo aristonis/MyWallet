@@ -77,15 +77,10 @@
         <item quantity="one">%1$d income entry will stay.</item>
         <item quantity="other">%1$d income entries will stay.</item>
     </plurals>
-    <string name="debts_borrowed">Borrowed</string>
-    <string name="debts_paid_back">Paid back</string>
-    <string name="debts_written_off">Written off</string>
-    <string name="debts_i_still_owe">I still owe</string>
-    <string name="debts_lent">Lent</string>
-    <string name="debts_collected">Collected</string>
-    <string name="debts_still_owed_to_me">Still owed to me</string>
     <string name="debts_history">History</string>
     <string name="debts_history_expanded">Expanded</string>
     <string name="debts_history_collapsed">Collapsed</string>
     <string name="debts_history_interest">Interest: %1$s</string>
+    <string name="debts_unchecked_balance">Includes a balance that could not be checked</string>
+    <string name="debts_history_unavailable">History unavailable</string>
 </resources>

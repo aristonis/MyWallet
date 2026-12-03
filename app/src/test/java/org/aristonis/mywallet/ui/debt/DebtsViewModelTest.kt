@@ -11,15 +11,18 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import org.aristonis.mywallet.domain.error.WalletException
 import org.aristonis.mywallet.domain.model.DebtSide
 import org.aristonis.mywallet.domain.model.DebtState
 import org.aristonis.mywallet.domain.model.Money
 import org.aristonis.mywallet.domain.model.Transaction
+import org.aristonis.mywallet.domain.port.UnreadableDebtEntry
 import org.aristonis.mywallet.domain.port.UnreadableRowRef
 import org.aristonis.mywallet.ui.transaction.TransactionRowType
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -155,7 +158,7 @@ class DebtsViewModelTest {
         }
     }
 
-    @Test fun ledgerHealthFailureBlocksTotalsAndRetryRecoversAfterRepair() = runTest(work) {
+    @Test fun anUnreadableKindElsewhereInTheLedgerDoesNotBlockTheDebtsList() = runTest(work) {
         val ownedViewModels = mutableListOf<ViewModel>()
         try {
             val debt = screenDebt(1, "Ali")
@@ -163,10 +166,6 @@ class DebtsViewModelTest {
             rig.unknown.value = UnreadableRowRef(90, "UNKNOWN")
             val vm = rig.list().also { ownedViewModels.add(it) }
             backgroundScope.launch { vm.state.collect {} }
-            runCurrent()
-            assertTrue(vm.state.value.loadFailed)
-            rig.unknown.value = null
-            vm.retry()
             runCurrent()
             assertFalse(vm.state.value.loadFailed)
             assertEquals(1, vm.state.value.active.size)
@@ -297,7 +296,10 @@ class DebtsViewModelTest {
                 listOf(screenOpening(iOwe, "100", 1), screenOpening(theyOwe, "40", 2), screenOpening(other, "9", 3),
                     repayment(4, iOwe, "20", interest = "2")), work)
             rig.fxState.value = rig.fxState.value.copy(ratesToBase = eurRate)
-            val ali = watch(rig, owned).state.value.active.first { it.name == "Ali" }
+            val vm = watch(rig, owned)
+            vm.toggleHistory("ali")
+            runCurrent()
+            val ali = vm.state.value.active.first { it.name == "Ali" }
 
             assertEquals(listOf(4L, 2L, 1L), ali.history.map { it.entry.id })
             val repaid = ali.history.first()
@@ -311,6 +313,153 @@ class DebtsViewModelTest {
             assertEquals("40.00 USD", lent.amountDisplay)
             assertNull(lent.inMainCurrencyHint)
             assertNull(lent.interestDisplay)
+        } finally {
+            owned.forEach { it.viewModelScope.cancel() }
+        }
+    }
+
+    @Test fun anUnreadableEntryKeepsTheListLoadedAndOnlyThatPersonShowsHistoryUnavailable() = runTest(work) {
+        val owned = mutableListOf<ViewModel>()
+        try {
+            val ali = screenDebt(1, "Ali")
+            val omar = screenDebt(2, "Omar")
+            val rig = DebtScreenRig(listOf(ali, omar), listOf(screenOpening(ali), screenOpening(omar, "4")), work)
+            val failure = WalletException.UnreadableRow(9, "FROM_THE_FUTURE")
+            rig.unreadableOnDebts.value = listOf(UnreadableDebtEntry(failure, setOf(1L)))
+            val vm = watch(rig, owned)
+
+            assertFalse(vm.state.value.loadFailed)
+            assertEquals(true, vm.state.value.totals?.includesUncheckedBalance)
+            val people = vm.state.value.active.associateBy { it.name }
+            val aliCard = people.getValue("Ali")
+            assertTrue(aliCard.isHistoryUnavailable)
+            assertTrue(aliCard.history.isEmpty())
+            assertEquals("10.00 USD", aliCard.lines.single().iOwe?.amountDisplay)
+            assertNull(aliCard.lines.single().iOwe?.overview)
+            val omarCard = people.getValue("Omar")
+            assertFalse(omarCard.isHistoryUnavailable)
+            assertEquals(1, omarCard.historyCount)
+            vm.toggleHistory("omar")
+            runCurrent()
+            assertEquals(listOf(2L), vm.state.value.active.first { it.name == "Omar" }.history.map { it.entry.id })
+            assertNotNull(omarCard.lines.single().iOwe?.overview)
+            assertEquals(listOf<Throwable>(failure), rig.errors.reported)
+        } finally {
+            owned.forEach { it.viewModelScope.cancel() }
+        }
+    }
+
+    @Test fun aZeroFigureStaysVisibleButGetsNoMainCurrencyHint() = runTest(work) {
+        val owned = mutableListOf<ViewModel>()
+        try {
+            val debt = screenDebt(1, "Ali", code = "EUR")
+            val rig = DebtScreenRig(listOf(debt), listOf(screenOpening(debt, "100", 1)), work)
+            rig.fxState.value = rig.fxState.value.copy(ratesToBase = eurRate)
+            val side = watch(rig, owned).state.value.active.single().lines.single().iOwe!!
+
+            assertEquals(DebtFigure("0.00 EUR", null), side.overview!!.paidBack)
+            assertEquals(DebtFigure("100.00 EUR", "\u2248 125.00 USD"), side.overview!!.original)
+        } finally {
+            owned.forEach { it.viewModelScope.cancel() }
+        }
+    }
+
+    @Test fun theTotalsAreNotFlaggedWhenEveryHistoryIsReadable() = runTest(work) {
+        val owned = mutableListOf<ViewModel>()
+        try {
+            val ali = screenDebt(1, "Ali")
+            val rig = DebtScreenRig(listOf(ali), listOf(screenOpening(ali)), work)
+            val vm = watch(rig, owned)
+
+            assertEquals(false, vm.state.value.totals?.includesUncheckedBalance)
+        } finally {
+            owned.forEach { it.viewModelScope.cancel() }
+        }
+    }
+
+    @Test fun aCollapsedPersonCarriesOnlyTheHistoryCountAndTheItemsAppearOnceOpened() = runTest(work) {
+        val owned = mutableListOf<ViewModel>()
+        try {
+            val ali = screenDebt(1, "Ali")
+            val omar = screenDebt(2, "Omar")
+            val rig = DebtScreenRig(listOf(ali, omar),
+                listOf(screenOpening(ali, "10", 1), repayment(3, ali, "2"), screenOpening(omar, "4", 2)), work)
+            val vm = watch(rig, owned)
+
+            val closed = vm.state.value.active.associateBy { it.name }
+            assertTrue(closed.getValue("Ali").history.isEmpty())
+            assertEquals(2, closed.getValue("Ali").historyCount)
+            assertEquals(1, closed.getValue("Omar").historyCount)
+
+            vm.toggleHistory("ali")
+            runCurrent()
+            val open = vm.state.value.active.associateBy { it.name }
+            assertEquals(listOf(3L, 1L), open.getValue("Ali").history.map { it.entry.id })
+            assertTrue(open.getValue("Omar").history.isEmpty())
+            assertEquals(1, open.getValue("Omar").historyCount)
+        } finally {
+            owned.forEach { it.viewModelScope.cancel() }
+        }
+    }
+
+    @Test fun oneEntryUnreadableOnTwoPeoplesDebtsFlagsBothLeavesTheThirdAndWarnsTheTotals() = runTest(work) {
+        val owned = mutableListOf<ViewModel>()
+        try {
+            val ali = screenDebt(1, "Ali")
+            val omar = screenDebt(2, "Omar")
+            val sami = screenDebt(3, "Sami")
+            val rig = DebtScreenRig(listOf(ali, omar, sami),
+                listOf(screenOpening(ali), screenOpening(omar), screenOpening(sami)), work)
+            val failure = WalletException.UnreadableRow(9, "FROM_THE_FUTURE")
+            rig.unreadableOnDebts.value = listOf(UnreadableDebtEntry(failure, setOf(1L, 2L)))
+            val vm = watch(rig, owned)
+
+            val people = vm.state.value.active.associateBy { it.name }
+            assertTrue(people.getValue("Ali").isHistoryUnavailable)
+            assertTrue(people.getValue("Omar").isHistoryUnavailable)
+            assertFalse(people.getValue("Sami").isHistoryUnavailable)
+            assertNotNull(people.getValue("Sami").lines.single().iOwe?.overview)
+            assertEquals(true, vm.state.value.totals?.includesUncheckedBalance)
+        } finally {
+            owned.forEach { it.viewModelScope.cancel() }
+        }
+    }
+
+    @Test fun anUnreadableEntryIsReportedOnceAcrossRepeatedReads() = runTest(work) {
+        val owned = mutableListOf<ViewModel>()
+        try {
+            val ali = screenDebt(1, "Ali")
+            val rig = DebtScreenRig(listOf(ali), listOf(screenOpening(ali)), work)
+            val failure = WalletException.UnreadableRow(9, "FROM_THE_FUTURE")
+            rig.unreadableOnDebts.value = listOf(UnreadableDebtEntry(failure, setOf(1L)))
+            val vm = watch(rig, owned)
+
+            rig.fxState.value = rig.fxState.value.copy(ratesToBase = eurRate)
+            runCurrent()
+            rig.entries.restoreSnapshot(listOf(screenOpening(ali), screenOpening(ali, "5", 2)))
+            runCurrent()
+
+            assertTrue(vm.state.value.active.single().isHistoryUnavailable)
+            assertEquals(listOf<Throwable>(failure), rig.errors.reported)
+        } finally {
+            owned.forEach { it.viewModelScope.cancel() }
+        }
+    }
+
+    @Test fun aPersonWhoseOnlyDebtIsOverpaidStaysActiveWithZeroNetAndNeedsNoRate() = runTest(work) {
+        val owned = mutableListOf<ViewModel>()
+        try {
+            val negative = screenDebt(4, "Zaid", code = "EUR")
+            val rig = DebtScreenRig(listOf(negative), listOf(screenOpening(negative),
+                Transaction.WriteOff(7, negative.side, negative.id, Money.of("13", "EUR"), 7, date = screenDay)), work)
+            val state = watch(rig, owned).state.value
+
+            val zaid = state.active.single()
+            assertTrue(state.settled.isEmpty())
+            assertEquals("0.00 USD", zaid.totals.net)
+            assertTrue(zaid.totals.missingCurrencies.isEmpty())
+            assertTrue(state.totals!!.missingCurrencies.isEmpty())
+            assertEquals("-3.00 EUR", zaid.lines.single().iOwe?.amountDisplay)
         } finally {
             owned.forEach { it.viewModelScope.cancel() }
         }

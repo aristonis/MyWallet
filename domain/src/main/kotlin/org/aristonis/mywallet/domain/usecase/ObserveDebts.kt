@@ -23,6 +23,10 @@ import java.time.LocalDate
 /**
  * Live debt rows and side totals. Hidden debts are omitted; settled and negative balances stay
  * visible. Negative balances contribute nothing to either total and never require an exchange rate.
+ *
+ * Balances come from debt legs and never decode an entry. An entry that cannot be decoded only
+ * removes the history and breakdown of the people whose debts it touches (see
+ * [DebtsSnapshot.unreadable]); everyone else, every balance and the totals are unaffected.
  */
 class ObserveDebts(
     private val debts: DebtRepository,
@@ -33,12 +37,21 @@ class ObserveDebts(
     private val nameOrder: Comparator<String> = String.CASE_INSENSITIVE_ORDER,
 ) {
     operator fun invoke(): Flow<DebtsSnapshot> =
-        combine(debts.observeAll(), ledger.observeDebtLegs(), fx.observeFx(), entries.observeOnAnyDebt(), today) { rows, legs, snapshot, history, date ->
+        combine(debts.observeAll(), ledger.observeDebtLegs(), fx.observeFx(), entries.observeOnAnyDebt(), today) { rows, legs, snapshot, debtHistory, date ->
+            val history = debtHistory.entries
             val balances = DebtRemaining.byDebt(legs)
             val summaries = rows.map { debt ->
                 DebtSummary.of(debt, balances[debt.id]?.remaining ?: Money.zero(debt.currencyCode), debt.id in balances, date)
             }.filter { it.state != DebtState.HIDDEN }
-            DebtsSnapshot(summaries, totals(balances.values.toList(), snapshot), DebtGrouping.group(summaries, snapshot, nameOrder, history))
+            // An entry that touches only hidden debts changes nothing the user can see, so it is neither flagged nor reported.
+            val visibleIds = summaries.map { it.debt.id }.toSet()
+            val unreadable = debtHistory.unreadable.filter { entry -> entry.debtIds.any { it in visibleIds } }
+            DebtsSnapshot(
+                summaries,
+                totals(balances.values.toList(), snapshot),
+                DebtGrouping.group(summaries, snapshot, nameOrder, history, unreadable.flatMap { it.debtIds }.toSet()),
+                unreadable.map { it.error },
+            )
         }
 
     /** Uses the same per-debt conversion and rounding as Home's debt contribution. */

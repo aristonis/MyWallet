@@ -3,6 +3,7 @@ package org.aristonis.mywallet.ui.debt
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -24,7 +25,9 @@ import org.aristonis.mywallet.domain.model.NameKey
 import org.aristonis.mywallet.domain.model.Settings
 import org.aristonis.mywallet.domain.model.Transaction
 import org.aristonis.mywallet.domain.port.CategoryRoleRepository
+import org.aristonis.mywallet.domain.port.DebtHistory
 import org.aristonis.mywallet.domain.port.DebtLeg
+import org.aristonis.mywallet.domain.port.UnreadableDebtEntry
 import org.aristonis.mywallet.domain.port.DebtRepository
 import org.aristonis.mywallet.domain.port.EntryRepository
 import org.aristonis.mywallet.domain.port.FxRepository
@@ -76,6 +79,8 @@ internal class DebtScreenRig(
     val debtStore = FakeDebtRepository(initialDebts)
     val entries = FakeEntryRepository(initialEntries)
     val unknown = MutableStateFlow<UnreadableRowRef?>(null)
+    /** Entries on debts the store could not decode, as the real read reports them next to the readable ones. */
+    val unreadableOnDebts = MutableStateFlow<List<UnreadableDebtEntry>>(emptyList())
     val currencies = FakeCurrencyRepository(listOf(Currency("USD", "$", 2), Currency("EUR", "€", 2)))
     val fxState = MutableStateFlow(FxSnapshot("USD", emptyMap(), listOf(Currency("USD", "$", 2), Currency("EUR", "€", 2))))
     val errors = RecordingErrorReporter()
@@ -112,6 +117,8 @@ internal class DebtScreenRig(
         }
     }
     private val entryPort = object : EntryRepository by entries {
+        override fun observeOnAnyDebt(): Flow<DebtHistory> =
+            combine(entries.observeOnAnyDebt(), unreadableOnDebts) { read, unreadable -> read.copy(unreadable = unreadable) }
         override fun observeOnDebt(debtId: Long): Flow<List<Transaction>> = entries.observeOnDebt(debtId)
             .map { it.sortedWith(compareByDescending<Transaction> { entry -> entry.date }.thenByDescending { entry -> entry.id }) }
     }
@@ -127,7 +134,7 @@ internal class DebtScreenRig(
     private val runner = object : TransactionRunner {
         override suspend fun <T> inTransaction(block: suspend () -> T): T = block()
     }
-    fun list() = DebtsViewModel(ObserveDebts(debtPort, ledger, fx, entryPort, today.dates), ObserveLedgerHealth(ledger),
+    fun list() = DebtsViewModel(ObserveDebts(debtPort, ledger, fx, entryPort, today.dates),
         currencies, MoneyFormatter(Locale.US), today, work, errors)
     private val categories = FakeCategoryRepository(initialCategories)
     private val accounts = FakeAccountRepository(initialAccounts)

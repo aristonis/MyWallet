@@ -7,8 +7,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -19,6 +21,8 @@ import org.aristonis.mywallet.ui.account.EditAccountScreen
 import org.aristonis.mywallet.ui.account.ManageAccountsContent
 import org.aristonis.mywallet.ui.category.ManageCategoriesContent
 import org.aristonis.mywallet.ui.debt.DebtsContent
+import org.aristonis.mywallet.ui.debt.DebtsTestTags
+import org.aristonis.mywallet.ui.debt.DebtsViewModel
 import org.aristonis.mywallet.ui.home.HomeContent
 import org.aristonis.mywallet.ui.reports.ReportsExportState
 import org.aristonis.mywallet.ui.reports.ReportsContent
@@ -30,13 +34,16 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Stored unreadable kinds reach every affected screen, and Retry reads the repaired Room row. */
+/**
+ * Stored unreadable kinds reach every affected screen, and Retry reads the repaired Room row. The Debts
+ * screen is the exception: it keeps its list and only withholds the history it cannot decode.
+ */
 @RunWith(AndroidJUnit4::class)
 class UnreadableRowScreensTest {
     @get:Rule val compose = createComposeRule()
     private val store = ViewModelStore()
     private var database: UnreadableScreenDatabase? = null
-    private enum class Screen { HOME, TRANSACTIONS, TRACKING, DEBTS, CATEGORIES, ACCOUNT_EDIT, ACCOUNT_DELETE }
+    private enum class Screen { HOME, TRANSACTIONS, TRACKING, CATEGORIES, ACCOUNT_EDIT, ACCOUNT_DELETE }
 
     @After fun tearDown() {
         compose.runOnIdle { store.clear() }
@@ -46,17 +53,20 @@ class UnreadableRowScreensTest {
     @Test fun unknownKindOnHome() = verify(Screen.HOME, "FROM_THE_FUTURE")
     @Test fun unknownKindOnTransactions() = verify(Screen.TRANSACTIONS, "FROM_THE_FUTURE")
     @Test fun unknownKindOnTracking() = verify(Screen.TRACKING, "FROM_THE_FUTURE")
-    @Test fun unknownKindOnDebts() = verify(Screen.DEBTS, "FROM_THE_FUTURE")
     @Test fun unknownKindOnCategories() = verify(Screen.CATEGORIES, "FROM_THE_FUTURE")
     @Test fun unknownKindOnAccountEdit() = verify(Screen.ACCOUNT_EDIT, "FROM_THE_FUTURE")
     @Test fun unknownKindOnAccountDelete() = verify(Screen.ACCOUNT_DELETE, "FROM_THE_FUTURE")
     @Test fun legacyUnreadableOnHome() = verify(Screen.HOME, "LEGACY_UNREADABLE")
     @Test fun legacyUnreadableOnTransactions() = verify(Screen.TRANSACTIONS, "LEGACY_UNREADABLE")
     @Test fun legacyUnreadableOnTracking() = verify(Screen.TRACKING, "LEGACY_UNREADABLE")
-    @Test fun legacyUnreadableOnDebts() = verify(Screen.DEBTS, "LEGACY_UNREADABLE")
     @Test fun legacyUnreadableOnCategories() = verify(Screen.CATEGORIES, "LEGACY_UNREADABLE")
     @Test fun legacyUnreadableOnAccountEdit() = verify(Screen.ACCOUNT_EDIT, "LEGACY_UNREADABLE")
     @Test fun legacyUnreadableOnAccountDelete() = verify(Screen.ACCOUNT_DELETE, "LEGACY_UNREADABLE")
+
+    @Test fun anUnknownKindOnADebtKeepsTheDebtsListAndOnlyThatPersonLosesTheHistory() =
+        verifyDebtsStayReadable("FROM_THE_FUTURE")
+    @Test fun aLegacyUnreadableEntryOnADebtKeepsTheDebtsListAndOnlyThatPersonLosesTheHistory() =
+        verifyDebtsStayReadable("LEGACY_UNREADABLE")
 
     private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
@@ -95,6 +105,33 @@ class UnreadableRowScreensTest {
         if (screen == Screen.ACCOUNT_DELETE) deleteUnusedAccount(room)
     }
 
+    /** Balances read debt legs, so one entry the app cannot decode costs only that person's history. */
+    private fun verifyDebtsStayReadable(kind: String) {
+        val room = UnreadableScreenDatabase(kind).also { database = it }
+        room.putUnreadableEntryOnADebt()
+        lateinit var vm: DebtsViewModel
+        compose.runOnIdle {
+            vm = room.debts()
+            store.put("screen", vm)
+        }
+        compose.setContent {
+            MyWalletTheme(dynamicColor = false) {
+                val state by vm.state.collectAsState()
+                DebtsContent(state, {}, {}, {}, vm::retry, {})
+            }
+        }
+        compose.waitUntil(TIMEOUT_MS) { !vm.state.value.isLoading }
+        compose.onNodeWithText("Ali", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Omar", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag(DebtsTestTags.historyUnavailable("ali")).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.debts_history_unavailable)).assertIsDisplayed()
+        compose.onNodeWithTag(DebtsTestTags.UNCHECKED_BALANCE).assertIsDisplayed()
+        compose.onNodeWithTag(DebtsTestTags.historyToggle("omar")).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(DebtsTestTags.historyUnavailable("omar")).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.action_retry)).assertDoesNotExist()
+        assertTrue(room.reported.any { it is WalletException.UnreadableRow && it.id == 7L && it.kind == kind })
+    }
+
     private fun deleteUnusedAccount(room: UnreadableScreenDatabase) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         compose.onNodeWithContentDescription(context.getString(R.string.cd_row_actions, "Unused")).performClick()
@@ -117,7 +154,6 @@ class UnreadableRowScreensTest {
         Screen.HOME -> bindHome(room)
         Screen.TRANSACTIONS -> bindTransactions(room)
         Screen.TRACKING -> bindTracking(room)
-        Screen.DEBTS -> bindDebts(room)
         Screen.CATEGORIES -> bindCategories(room)
         Screen.ACCOUNT_EDIT -> bindAccountEdit(room)
         Screen.ACCOUNT_DELETE -> bindAccountDelete(room)
@@ -145,14 +181,6 @@ class UnreadableRowScreensTest {
             vm.state.value.data !is org.aristonis.mywallet.ui.reports.ReportsData.Loading }) {
             val state by vm.state.collectAsState()
             ReportsContent(state, vm.windowActions, vm::retry, {}, ReportsExportState.Idle, {}, {})
-        }
-    }
-
-    private fun bindDebts(room: UnreadableScreenDatabase): Binding {
-        val vm = room.debts()
-        return Binding(vm, { vm.state.value.loadFailed }, { !vm.state.value.isLoading && !vm.state.value.loadFailed }) {
-            val state by vm.state.collectAsState()
-            DebtsContent(state, {}, {}, {}, vm::retry, {})
         }
     }
 

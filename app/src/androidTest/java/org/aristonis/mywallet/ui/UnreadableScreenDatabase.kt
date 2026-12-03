@@ -24,7 +24,10 @@ import org.aristonis.mywallet.data.repo.RoomSettingsRepository
 import org.aristonis.mywallet.data.repo.RoomTransactionRunner
 import org.aristonis.mywallet.di.ErrorReporter
 import org.aristonis.mywallet.di.TodayProvider
+import org.aristonis.mywallet.domain.model.DebtSide
+import org.aristonis.mywallet.domain.model.Money
 import org.aristonis.mywallet.domain.model.Settings
+import org.aristonis.mywallet.domain.model.Transaction
 import org.aristonis.mywallet.domain.usecase.ComputeCategoryBreakdown
 import org.aristonis.mywallet.domain.usecase.ComputeHomeSummary
 import org.aristonis.mywallet.domain.usecase.CreateCategory
@@ -117,7 +120,7 @@ internal class UnreadableScreenDatabase(kind: String) : AutoCloseable {
         ExportTrackingCsv(RoomCsvExportSource(db, fx), RfcCsvEncoder()),
         AndroidDocumentIo(ApplicationProvider.getApplicationContext()))
 
-    fun debts() = DebtsViewModel(ObserveDebts(RoomDebtRepository(db), ledger, fx, RoomEntryRepository(db, db.entryDao()), flowOf(date)), health, currencies,
+    fun debts() = DebtsViewModel(ObserveDebts(RoomDebtRepository(db), ledger, fx, RoomEntryRepository(db, db.entryDao()), flowOf(date)), currencies,
         formatter, TodaySource { Clock.fixed(date.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC) },
         Dispatchers.Default, errors)
 
@@ -130,6 +133,25 @@ internal class UnreadableScreenDatabase(kind: String) : AutoCloseable {
 
     fun deleteAccount() = ManageAccountsViewModel(accounts, ledger, currencies, formatter, Dispatchers.Default,
         SetAccountArchived(accounts), DeleteAccount(accounts, ledger), health, errors)
+
+    /**
+     * Gives the unreadable entry a leg on Ali's debt and puts Omar's debt beside it with a readable
+     * entry, so the Debts screen has one person it cannot show a history for and one it can.
+     */
+    fun putUnreadableEntryOnADebt() {
+        sql.execSQL(
+            "INSERT INTO debts (id, counterparty, counterpartyKey, side, currencyCode) VALUES " +
+                "(1, 'Ali', 'ali', 'I_OWE', 'USD'), (2, 'Omar', 'omar', 'I_OWE', 'USD')",
+        )
+        sql.execSQL(
+            "INSERT INTO entry_legs (entryId, role, position, debtId, amount, currencyCode) " +
+                "VALUES (7, 'DEBT', 0, 1, '5', 'USD')",
+        )
+        runBlocking {
+            RoomEntryRepository(db, db.entryDao())
+                .insert(Transaction.OwedBefore(0, 2, DebtSide.I_OWE, Money.of("4", "USD"), date))
+        }
+    }
 
     fun unusedAccountExists(): Boolean = sql.query("SELECT id FROM accounts WHERE id = 2").use { it.moveToFirst() }
 

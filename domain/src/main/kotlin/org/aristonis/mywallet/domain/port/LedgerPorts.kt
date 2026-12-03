@@ -1,6 +1,7 @@
 package org.aristonis.mywallet.domain.port
 
 import kotlinx.coroutines.flow.Flow
+import org.aristonis.mywallet.domain.error.WalletException
 import org.aristonis.mywallet.domain.ledger.LegRole
 import org.aristonis.mywallet.domain.model.DateRange
 import org.aristonis.mywallet.domain.model.DebtSide
@@ -13,7 +14,7 @@ import java.time.LocalDate
 /**
  * Stores entries as a header plus legs, but speaks [Transaction] kinds so no caller ever handles
  * legs. Every read goes through the kind's recipe, so a row it cannot read surfaces as
- * [org.aristonis.mywallet.domain.error.WalletException.UnreadableRow].
+ * [WalletException.UnreadableRow].
  */
 interface EntryRepository {
 
@@ -29,8 +30,10 @@ interface EntryRepository {
     /**
      * Complete entries with a leg on any debt, newest first, filtered in storage. One read serves the
      * history of every debt, so a screen that lists many debts does not open one flow per debt.
+     * An entry that cannot be read is reported in [DebtHistory.unreadable] with the debts it
+     * touches instead of failing the read, so the other debts stay readable.
      */
-    fun observeOnAnyDebt(): Flow<List<Transaction>>
+    fun observeOnAnyDebt(): Flow<DebtHistory>
 
     /**
      * Distinct ids of entries with a leg on [debtId], newest first. [excludingKinds] filters stored
@@ -46,7 +49,7 @@ interface EntryRepository {
      *
      * Re-emits whenever an entry changes, so a page is always the rows as they are now. A row no
      * recipe can read fails the flow with
-     * [org.aristonis.mywallet.domain.error.WalletException.UnreadableRow].
+     * [WalletException.UnreadableRow].
      */
     fun observePage(range: DateRange, after: EntryKey?, limit: Int): Flow<List<Transaction>>
 
@@ -89,7 +92,7 @@ interface LedgerQueries {
     /**
      * Every account leg (ACCOUNT, SOURCE, DEST), for summing balances per account. An amount that
      * does not parse fails the flow with
-     * [org.aristonis.mywallet.domain.error.WalletException.UnreadableRow] naming its entry.
+     * [WalletException.UnreadableRow] naming its entry.
      */
     fun observeAccountLegs(): Flow<List<AccountLeg>>
 
@@ -97,7 +100,7 @@ interface LedgerQueries {
      * Every debt leg, for summing what remains on each debt: the leg's signed amount is in the debt's
      * currency and [DebtLeg.side] is the debt row's own. An amount that does not parse, or a side
      * that is not a [DebtSide], fails the flow with
-     * [org.aristonis.mywallet.domain.error.WalletException.UnreadableRow] naming its entry.
+     * [WalletException.UnreadableRow] naming its entry.
      */
     fun observeDebtLegs(): Flow<List<DebtLeg>>
 
@@ -177,6 +180,18 @@ data class CategoryLeg(
  * page read continues strictly after it.
  */
 data class EntryKey(val date: LocalDate, val id: Long)
+
+/** The readable entries on debts, and the ones that could not be read. */
+data class DebtHistory(
+    val entries: List<Transaction>,
+    val unreadable: List<UnreadableDebtEntry> = emptyList(),
+)
+
+/** An entry on a debt that cannot be read, with the debts its legs point at. */
+data class UnreadableDebtEntry(
+    val error: WalletException.UnreadableRow,
+    val debtIds: Set<Long>,
+)
 
 /** Names a stored entry no recipe can read, so a screen can point at it. */
 data class UnreadableRowRef(val id: Long, val kind: String)

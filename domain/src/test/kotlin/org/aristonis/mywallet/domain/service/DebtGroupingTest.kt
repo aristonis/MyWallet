@@ -8,6 +8,7 @@ import org.aristonis.mywallet.domain.model.DebtSummary
 import org.aristonis.mywallet.domain.model.DebtsByPerson
 import org.aristonis.mywallet.domain.model.FxSnapshot
 import org.aristonis.mywallet.domain.model.Money
+import org.aristonis.mywallet.domain.model.Transaction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -31,6 +32,8 @@ class DebtGroupingTest {
 
     private fun group(vararg s: DebtSummary, snapshot: FxSnapshot = fx, order: Comparator<String> = String.CASE_INSENSITIVE_ORDER): DebtsByPerson =
         DebtGrouping.group(s.toList(), snapshot, order)
+
+    private val day = java.time.LocalDate.of(2026, 10, 10)
 
     private fun usd(v: String) = Money.of(v, "USD")
 
@@ -206,5 +209,47 @@ class DebtGroupingTest {
             summary(1, "Ali", DebtSide.I_OWE, "USD", "1"),
             summary(2, "ali", DebtSide.I_OWE, "USD", "2"),
         )
+    }
+
+    @Test fun aLargeHistoryGroupsToTheSameFiguresAsReadingEachPersonOnItsOwn() {
+        val people = 200
+        val entriesEach = 25
+        val summaries = (1..people).map { summary(it.toLong(), "Person $it", DebtSide.I_OWE, "EUR", "976") }
+        val history = (1..people).flatMap { p ->
+            (1..entriesEach).map { n ->
+                val id = p * 100L + n
+                if (n == 1) Transaction.OwedBefore(id, p.toLong(), DebtSide.I_OWE, Money.of("1000", "EUR"), day.plusDays(n.toLong()))
+                else Transaction.WriteOff(id, DebtSide.I_OWE, p.toLong(), Money.of("1", "EUR"), 1, date = day.plusDays(n.toLong()))
+            }
+        }.shuffled(java.util.Random(7))
+
+        val grouped = DebtGrouping.group(summaries, fx, String.CASE_INSENSITIVE_ORDER, history)
+
+        assertEquals(people, grouped.active.size)
+        listOf(1, 57, 200).forEach { p ->
+            val person = grouped.active.first { it.name == "Person $p" }
+            val own = history.filter { it.debtId() == p.toLong() }
+            assertEquals(entriesEach, person.timeline.size)
+            assertEquals(DebtTimeline.build(setOf(p.toLong()), own) { null }.map { it.entry.id }, person.timeline.map { it.entry.id })
+            assertEquals(DebtAmountsFromHistory.calculate(p.toLong(), "EUR", own), person.lines.single().iOweFigures!!.amounts)
+            assertEquals(Money.of("1000", "EUR"), person.lines.single().iOweFigures!!.amounts.original)
+            assertEquals(Money.of("24", "EUR"), person.lines.single().iOweFigures!!.amounts.writtenOff)
+        }
+    }
+
+    private fun Transaction.debtId(): Long = when (this) {
+        is Transaction.OwedBefore -> debtId
+        is Transaction.WriteOff -> debtId
+        else -> error("not used here")
+    }
+
+    @Test fun anEntryOnTwoDebtsOfOnePersonIsListedOncePerDebtItChanged() {
+        val summaries = listOf(summary(1, "Ali", DebtSide.I_OWE, "USD", "10"), summary(2, "Ali", DebtSide.OWED_TO_ME, "USD", "10"))
+        val history = listOf(
+            Transaction.OwedBefore(1, 1, DebtSide.I_OWE, usd("10"), day),
+            Transaction.OwedBefore(2, 2, DebtSide.OWED_TO_ME, usd("10"), day),
+        )
+        val timeline = DebtGrouping.group(summaries, fx, String.CASE_INSENSITIVE_ORDER, history).active.single().timeline
+        assertEquals(listOf(2L to 2L, 1L to 1L), timeline.map { it.entry.id to it.debtId })
     }
 }

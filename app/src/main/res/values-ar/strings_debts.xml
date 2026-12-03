@@ -75,15 +75,10 @@
         <item quantity="many">ستبقى %1$d معاملة دخل.</item>
         <item quantity="other">سيبقى %1$d من معاملات الدخل.</item>
     </plurals>
-    <string name="debts_borrowed">اقترضت</string>
-    <string name="debts_paid_back">سددت</string>
-    <string name="debts_written_off">شُطب</string>
-    <string name="debts_i_still_owe">المتبقي عليّ</string>
-    <string name="debts_lent">أقرضت</string>
-    <string name="debts_collected">استرددت</string>
-    <string name="debts_still_owed_to_me">المتبقي لي</string>
     <string name="debts_history">السجل</string>
     <string name="debts_history_expanded">مفتوح</string>
     <string name="debts_history_collapsed">مغلق</string>
     <string name="debts_history_interest">الفائدة: %1$s</string>
+    <string name="debts_unchecked_balance">يشمل رصيداً تعذّر التحقق منه</string>
+    <string name="debts_history_unavailable">السجل غير متاح</string>
 </resources>

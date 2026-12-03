@@ -16,8 +16,27 @@ object DebtTimeline {
         .thenBy { it.debtId }
 
     fun build(debtIds: Set<Long>, history: List<Transaction>, inBase: (Money) -> Money?): List<DebtTimelineEntry> =
-        history.flatMap { entry -> effects(entry).filter { it.debtId in debtIds }.map { it.toEntry(entry, inBase) } }
+        build(debtIds, byDebt(history), inBase)
+
+    /**
+     * Groups the history once by the debts each entry changes, so a caller that needs many people's
+     * timelines and many debts' amounts does not walk the whole history for each of them.
+     */
+    fun byDebt(history: List<Transaction>): Map<Long, List<Transaction>> {
+        val index = HashMap<Long, MutableList<Transaction>>()
+        history.forEach { entry ->
+            effects(entry).map { it.debtId }.distinct().forEach { index.getOrPut(it) { ArrayList() }.add(entry) }
+        }
+        return index
+    }
+
+    fun build(debtIds: Set<Long>, index: Map<Long, List<Transaction>>, inBase: (Money) -> Money?): List<DebtTimelineEntry> {
+        // An entry on two debts of one person sits in both buckets but must be read once.
+        val seen = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Transaction, Boolean>())
+        return debtIds.flatMap { index[it].orEmpty() }.filter { seen.add(it) }
+            .flatMap { entry -> effects(entry).filter { it.debtId in debtIds }.map { it.toEntry(entry, inBase) } }
             .sortedWith(newestFirst)
+    }
 
     private class Effect(val debtId: Long, val amount: Money, val interest: Money? = null) {
         fun toEntry(entry: Transaction, inBase: (Money) -> Money?) =

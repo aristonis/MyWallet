@@ -22,20 +22,28 @@ internal class DebtsUiMapper(
     private val expandedHistories: Set<String> = emptySet(),
 ) {
     fun map(byPerson: DebtsByPerson): DebtsUiState = DebtsUiState(
-        totals = totals(byPerson.totals),
+        totals = totals(byPerson.totals).copy(
+            includesUncheckedBalance = (byPerson.active + byPerson.settled).any { it.isHistoryUnavailable },
+        ),
         active = byPerson.active.map(::person),
         settled = byPerson.settled.map(::person),
         isLoading = false,
     )
 
-    private fun person(person: PersonDebts) = DebtPersonCard(
-        key = person.key.value,
-        name = person.name,
-        lines = person.lines.map(::line),
-        totals = totals(person.totals),
-        history = person.timeline.map(::historyItem),
-        isHistoryExpanded = person.key.value in expandedHistories,
-    )
+    private fun person(person: PersonDebts): DebtPersonCard {
+        val isExpanded = person.key.value in expandedHistories
+        return DebtPersonCard(
+            key = person.key.value,
+            name = person.name,
+            lines = person.lines.map(::line),
+            totals = totals(person.totals),
+            // Formatting every entry of every person on each change is wasted work for closed cards.
+            history = if (isExpanded) person.timeline.map(::historyItem) else emptyList(),
+            historyCount = person.timeline.size,
+            isHistoryExpanded = isExpanded,
+            isHistoryUnavailable = person.isHistoryUnavailable,
+        )
+    }
 
     private fun historyItem(item: DebtTimelineEntry) = DebtHistoryItem(
         entry = item.entry,
@@ -78,9 +86,9 @@ internal class DebtsUiMapper(
     private fun figure(own: Money, inBase: Money?) =
         DebtFigure(formatter.display(own, currencies), hint(own, inBase))
 
-    // No hint for the main currency itself or when the currency has no rate.
+    // No hint for the main currency itself, a currency without a rate, or zero: nothing to convert.
     private fun hint(own: Money, inBase: Money?): String? =
-        inBase?.takeIf { it.currencyCode != own.currencyCode }?.let { APPROXIMATELY + formatter.display(it, currencies) }
+        inBase?.takeIf { it.currencyCode != own.currencyCode && !own.isZero }?.let { APPROXIMATELY + formatter.display(it, currencies) }
 
     private fun totals(totals: DebtTotalsInBase) = DebtTotalsText(
         owedToMe = formatter.display(totals.owedToMe, currencies),

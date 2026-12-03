@@ -2,6 +2,7 @@ package org.aristonis.mywallet.ui.debt
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -90,10 +92,12 @@ private fun LazyListScope.debtRows(state: DebtsUiState, onOpenDebt: (Long) -> Un
     onEditEntry: (Long) -> Unit, onEditRepayment: (debtId: Long, repaymentId: Long) -> Unit) {
     val openEntry = { item: DebtHistoryItem -> openHistoryEntry(item.entry, item.debtId, onEditEntry, onEditRepayment) }
     state.totals?.let { totals -> item { DebtScreenTotalsCard(totals, onManageRates) } }
-    if (state.isEmpty) item { Text(stringResource(R.string.debts_empty)) }
+    if (state.isEmpty) item { Text(stringResource(R.string.debts_empty), Modifier.testTag(DebtsTestTags.EMPTY)) }
     if (state.active.isNotEmpty()) item { SectionHeader(stringResource(R.string.debts_active_w2)) }
     items(state.active, key = { "active:${it.key}" }) { DebtPersonCard(it, onOpenDebt, onToggleHistory, openEntry) }
-    if (state.settled.isNotEmpty()) item { SectionHeader(stringResource(R.string.debts_settled)) }
+    if (state.settled.isNotEmpty()) item {
+        Box(Modifier.testTag(DebtsTestTags.SETTLED_HEADER)) { SectionHeader(stringResource(R.string.debts_settled)) }
+    }
     items(state.settled, key = { "settled:${it.key}" }) { DebtPersonCard(it, onOpenDebt, onToggleHistory, openEntry) }
     item { DebtAddActions(onAddDebt) }
 }
@@ -101,10 +105,10 @@ private fun LazyListScope.debtRows(state: DebtsUiState, onOpenDebt: (Long) -> Un
 @Composable
 private fun DebtAddActions(onAddDebt: (DebtSide) -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(WalletTheme.dimensions.relatedGap)) {
-        Button(onClick = { onAddDebt(DebtSide.I_OWE) }, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = { onAddDebt(DebtSide.I_OWE) }, modifier = Modifier.fillMaxWidth().testTag(DebtsTestTags.ADD_I_OWE)) {
             Text(stringResource(R.string.debts_add_i_owe))
         }
-        Button(onClick = { onAddDebt(DebtSide.OWED_TO_ME) }, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = { onAddDebt(DebtSide.OWED_TO_ME) }, modifier = Modifier.fillMaxWidth().testTag(DebtsTestTags.ADD_OWED_TO_ME)) {
             Text(stringResource(R.string.debts_add_owed_to_me))
         }
     }

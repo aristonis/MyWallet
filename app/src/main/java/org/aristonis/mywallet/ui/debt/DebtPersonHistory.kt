@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -39,6 +40,7 @@ internal fun DebtHistorySection(
     Row(
         Modifier.fillMaxWidth().heightIn(min = WalletTheme.dimensions.minTouchTarget)
             .clickable(role = Role.Button) { onToggle(person.key) }
+            .testTag(DebtsTestTags.historyToggle(person.key))
             .semantics { stateDescription = state }
             .padding(horizontal = WalletTheme.dimensions.cardPadding),
         verticalAlignment = Alignment.CenterVertically,
@@ -64,6 +66,7 @@ private fun HistoryRow(item: DebtHistoryItem, onOpenEntry: (DebtHistoryItem) -> 
     Row(
         Modifier.fillMaxWidth().heightIn(min = WalletTheme.dimensions.minTouchTarget)
             .clickable(role = Role.Button) { onOpenEntry(item) }
+            .testTag(DebtsTestTags.historyRow(item.entry.id, item.debtId))
             .padding(horizontal = WalletTheme.dimensions.cardPadding, vertical = WalletTheme.dimensions.grid),
         horizontalArrangement = Arrangement.spacedBy(WalletTheme.dimensions.relatedGap),
     ) {
