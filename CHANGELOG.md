@@ -7,23 +7,28 @@ version, live in [`docs/releases/`](docs/releases/): one file per minor version 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [1.3.1] - 2026-12-03
+## [1.4.0] - 2026-12-04
 
-Full notes: [docs/releases/v1_3.md](docs/releases/v1_3.md)
+Full notes: [docs/releases/v1_4.md](docs/releases/v1_4.md)
+
+### Added
+- Debts are grouped by person across currencies, with a per-currency overview, base-currency hints
+  at the saved rate and a collapsible history on each card.
+- Make default on Manage accounts chooses the account new entries and repayments start on.
+- Tracking can save or share the period on screen as a PDF report (summary, categories, account
+  balances at start and end, debts at the end), and Home offers last month's report in the first
+  week of a month.
 
 ### Changed
-- Add transaction floats over the list on Home, Transactions and account pages. The Transactions
-  date range and type filters scroll away with the entries, and Edit account moves to the top bar
-  of the account page.
+- Privacy information and App license on About open the pages on aristonis.org in the browser; the
+  offline pages remain the fallback when no browser is installed.
 
 ### Fixed
-- The Add transaction button no longer hides the last entries of a list on small screens or in
-  landscape.
-- A repayment between two currencies whose interest part was lost now shows as unreadable instead
-  of leaving its interest out of Tracking.
+- One unreadable debt entry no longer blanks the Debts screen; only that person's history is hidden
+  and the totals say a balance could not be checked.
 
 ### Notes
-- The database schema and backup format are unchanged from 1.3.0. Export a backup from Settings
+- The database schema and backup format are unchanged from 1.3.x. Export a backup from Settings
   before updating.
 
-[1.3.1]: https://github.com/aristonis/MyWallet/compare/v1.3.0...v1.3.1
+[1.4.0]: https://github.com/aristonis/MyWallet/compare/v1.3.1...v1.4.0
