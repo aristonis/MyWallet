@@ -65,10 +65,16 @@ import java.time.LocalDate
 
 internal class FakeAccountRepository(initial: List<Account> = emptyList()) : AccountRepository {
     private val items = MutableStateFlow(initial)
-    override fun observeAll(): Flow<List<Account>> = items
+    override fun observeAll(): Flow<List<Account>> =
+        items.map { rows -> rows.sortedWith(compareBy<Account> { it.sortOrder }.thenBy { it.name.lowercase() }) }
     override suspend fun findById(id: Long): Account? = items.value.firstOrNull { it.id == id }
     override suspend fun upsert(account: Account): Long = account.id
     override suspend fun delete(id: Long) { items.value = items.value.filterNot { it.id == id } }
+
+    override suspend fun makeDefault(id: Long) {
+        if (items.value.none { it.id == id && !it.archived }) return
+        items.value = items.value.map { it.copy(sortOrder = if (it.id == id) -1 else 0) }
+    }
 }
 
 internal class FakeCategoryRepository(initial: List<Category> = emptyList()) : CategoryRepository {

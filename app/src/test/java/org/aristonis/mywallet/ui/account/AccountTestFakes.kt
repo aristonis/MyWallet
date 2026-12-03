@@ -2,6 +2,7 @@ package org.aristonis.mywallet.ui.account
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import org.aristonis.mywallet.domain.model.Account
 import org.aristonis.mywallet.domain.model.Currency
 import org.aristonis.mywallet.domain.port.AccountRepository
@@ -20,7 +21,9 @@ internal class FakeAccountRepository(initial: List<Account> = emptyList()) : Acc
     /** Everything currently persisted, for assertions. */
     val upserted: List<Account> get() = items.value
 
-    override fun observeAll(): Flow<List<Account>> = items
+    /** Ordered like the Room query: sortOrder, then name ignoring case. */
+    override fun observeAll(): Flow<List<Account>> =
+        items.map { rows -> rows.sortedWith(compareBy<Account> { it.sortOrder }.thenBy { it.name.lowercase() }) }
     /** The next this-many single-account reads fail, then reads serve again. */
     var failedReadsLeft = 0
 
@@ -37,6 +40,11 @@ internal class FakeAccountRepository(initial: List<Account> = emptyList()) : Acc
         return id
     }
     override suspend fun delete(id: Long) { items.value = items.value.filterNot { it.id == id } }
+
+    override suspend fun makeDefault(id: Long) {
+        if (items.value.none { it.id == id && !it.archived }) return
+        items.value = items.value.map { it.copy(sortOrder = if (it.id == id) -1 else 0) }
+    }
 }
 
 internal class FakeCurrencyRepository(initial: List<Currency>) : CurrencyRepository {

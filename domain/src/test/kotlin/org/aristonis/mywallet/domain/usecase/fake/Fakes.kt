@@ -3,6 +3,7 @@ package org.aristonis.mywallet.domain.usecase.fake
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import org.aristonis.mywallet.domain.model.Account
 import org.aristonis.mywallet.domain.model.Category
 import org.aristonis.mywallet.domain.model.CategoryKind
@@ -29,7 +30,10 @@ import org.aristonis.mywallet.domain.port.SettingsRepository
 class FakeAccountRepository(initial: List<Account> = emptyList()) : AccountRepository {
     private val items = MutableStateFlow(initial)
     private var nextId = (initial.maxOfOrNull { it.id } ?: 0L) + 1
-    override fun observeAll(): Flow<List<Account>> = items
+    /** Ordered like the Room query: sortOrder, then name ignoring case. */
+    override fun observeAll(): Flow<List<Account>> = items.map { rows ->
+        rows.sortedWith(compareBy<Account> { it.sortOrder }.thenBy { it.name.lowercase() })
+    }
     override suspend fun findById(id: Long): Account? = items.value.firstOrNull { it.id == id }
     override suspend fun upsert(account: Account): Long {
         val id = if (account.id == 0L) nextId++ else account.id
@@ -39,6 +43,11 @@ class FakeAccountRepository(initial: List<Account> = emptyList()) : AccountRepos
 
     override suspend fun delete(id: Long) {
         items.value = items.value.filterNot { it.id == id }
+    }
+
+    override suspend fun makeDefault(id: Long) {
+        if (items.value.none { it.id == id && !it.archived }) return
+        items.value = items.value.map { it.copy(sortOrder = if (it.id == id) -1 else 0) }
     }
 }
 

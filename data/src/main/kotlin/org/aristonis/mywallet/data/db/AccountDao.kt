@@ -26,6 +26,17 @@ interface AccountDao {
     @Query("DELETE FROM accounts WHERE id = :id")
     suspend fun deleteById(id: Long)
 
+    /**
+     * The default account sorts first with -1 and every other account sits at 0, so the name order
+     * decides among the rest. One statement, so the check and the change cannot be split by a
+     * concurrent write; an unknown or archived id matches nothing and changes no row.
+     */
+    @Query(
+        "UPDATE accounts SET sortOrder = CASE WHEN id = :id THEN -1 ELSE 0 END " +
+            "WHERE EXISTS (SELECT 1 FROM accounts WHERE id = :id AND archived = 0)",
+    )
+    suspend fun makeDefault(id: Long)
+
     // --- Backup: one-shot snapshot + bulk replace (used by the backup/restore path) ---
 
     @Query("SELECT * FROM accounts")

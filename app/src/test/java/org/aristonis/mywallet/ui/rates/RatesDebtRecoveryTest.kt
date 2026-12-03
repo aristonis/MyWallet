@@ -112,6 +112,7 @@ class RatesDebtRecoveryTest {
                 return account.id
             }
             override suspend fun delete(id: Long) { accountRows.value = accountRows.value.filterNot { it.id == id } }
+            override suspend fun makeDefault(id: Long) = error("not used by this test")
         }
         val debtLegs = MutableStateFlow(initialDebts)
         private val currencies = FakeCurrencyRepository(listOf(Currency("USD", "$", 2), Currency("EUR", "€", 2), Currency("JPY", "¥", 0)))

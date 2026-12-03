@@ -35,6 +35,7 @@ class RoomAccountRepository(private val dao: AccountDao) : AccountRepository {
     override suspend fun findById(id: Long): Account? = dao.findById(id)?.toDomain()
     override suspend fun upsert(account: Account): Long = dao.upsert(account.toEntity())
     override suspend fun delete(id: Long) = dao.deleteById(id)
+    override suspend fun makeDefault(id: Long) = dao.makeDefault(id)
 }
 
 class RoomCategoryRepository(private val dao: CategoryDao) : CategoryRepository {

@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material.icons.rounded.SouthWest
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -121,6 +122,7 @@ object WalletIcons {
     // Marks which entry of a list is the current one. A bare tick, not the status glyph:
     // nothing has succeeded, this is simply the one in effect.
     val Selected: ImageVector = Icons.Rounded.Check
+    val MakeDefault: ImageVector = Icons.Rounded.Star
     val Offline: ImageVector = Icons.Rounded.CloudOff
 
     // Navigation and form affordances

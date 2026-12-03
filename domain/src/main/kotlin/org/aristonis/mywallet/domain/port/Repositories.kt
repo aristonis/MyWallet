@@ -28,6 +28,12 @@ interface AccountRepository {
 
     /** Hard-delete an account by id. Callers must guard against deleting one that has transactions. */
     suspend fun delete(id: Long)
+
+    /**
+     * Puts the active account [id] first in list order and every other account after it, in one step.
+     * Does nothing when [id] is unknown or archived.
+     */
+    suspend fun makeDefault(id: Long)
 }
 
 interface CategoryRepository {

@@ -15,6 +15,7 @@ import org.aristonis.mywallet.domain.model.Currency
 import org.aristonis.mywallet.domain.model.Money
 import org.aristonis.mywallet.domain.usecase.DeleteAccount
 import org.aristonis.mywallet.domain.usecase.SetAccountArchived
+import org.aristonis.mywallet.domain.usecase.SetDefaultAccount
 import org.aristonis.mywallet.ui.HealthLedger
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -47,7 +48,7 @@ class ManageAccountsViewModelTest {
     ): ManageAccountsViewModel {
         val accountRepo = FakeAccountRepository(accounts)
         return ManageAccountsViewModel(accountRepo, ledger,
-            FakeCurrencyRepository(listOf(Currency("USD", "$", 2))), MoneyFormatter(Locale.US), dispatcher, SetAccountArchived(accountRepo),
+            FakeCurrencyRepository(listOf(Currency("USD", "$", 2))), MoneyFormatter(Locale.US), dispatcher, SetAccountArchived(accountRepo), SetDefaultAccount(accountRepo),
             DeleteAccount(accountRepo, ledger), ledger.health(), RecordingErrorReporter())
     }
 
@@ -124,7 +125,7 @@ class ManageAccountsViewModelTest {
         val refused = vm.state.value.error
         assertNotNull(refused)
 
-        // Any later write to the ledger re-emits the list; the owner must still see why Delete failed.
+        // Any later write to the ledger re-emits the list; the user must still see why Delete failed.
         ledger.accountsInUse = setOf(1, 2)
         advanceUntilIdle()
 

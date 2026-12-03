@@ -43,6 +43,7 @@ internal fun AccountManageRow(
     onEdit: () -> Unit,
     onArchive: () -> Unit,
     onUnarchive: () -> Unit,
+    onMakeDefault: () -> Unit,
     onDeleteRequest: () -> Unit,
     onOpen: () -> Unit,
 ) {
@@ -102,6 +103,15 @@ internal fun AccountManageRow(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (row.isDefault) {
+                        // Plain wrapping text, like the archived label, so it never clips at 200%.
+                        Text(
+                            stringResource(R.string.account_default),
+                            modifier = Modifier.testTag("account-default-label-${row.account.id}"),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                     if (row.account.archived) {
                         Text(
                             stringResource(R.string.account_archived),
@@ -122,7 +132,7 @@ internal fun AccountManageRow(
                 }
                 OverflowMenu(
                     contentDescription = stringResource(R.string.cd_row_actions, row.account.name),
-                    actions = accountActions(row, onEdit, onArchive, onUnarchive, onDeleteRequest),
+                    actions = accountActions(row, onEdit, onArchive, onUnarchive, onMakeDefault, onDeleteRequest),
                 )
             }
             if (!isLast) {
@@ -142,6 +152,7 @@ private fun accountActions(
     onEdit: () -> Unit,
     onArchive: () -> Unit,
     onUnarchive: () -> Unit,
+    onMakeDefault: () -> Unit,
     onDeleteRequest: () -> Unit,
 ): List<MenuAction> = buildList {
     add(MenuAction(stringResource(R.string.action_edit), onEdit, WalletIcons.Edit))
@@ -149,6 +160,9 @@ private fun accountActions(
         add(MenuAction(stringResource(R.string.action_unarchive), onUnarchive, WalletIcons.Unarchive))
     } else {
         add(MenuAction(stringResource(R.string.action_archive), onArchive, WalletIcons.Archive))
+    }
+    if (row.canMakeDefault) {
+        add(MenuAction(stringResource(R.string.action_make_default), onMakeDefault, WalletIcons.MakeDefault))
     }
     if (!row.hasTransactions) {
         add(MenuAction(stringResource(R.string.action_delete), onDeleteRequest, WalletIcons.Delete, isDestructive = true))

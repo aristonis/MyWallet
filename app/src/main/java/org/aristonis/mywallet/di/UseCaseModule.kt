@@ -28,6 +28,7 @@ import org.aristonis.mywallet.domain.usecase.ObserveLedgerHealth
 import org.aristonis.mywallet.domain.usecase.RestoreBackup
 import org.aristonis.mywallet.domain.usecase.SetAccountArchived
 import org.aristonis.mywallet.domain.usecase.SetBaseCurrency
+import org.aristonis.mywallet.domain.usecase.SetDefaultAccount
 import org.aristonis.mywallet.domain.usecase.SetExchangeRate
 import org.aristonis.mywallet.domain.usecase.SetSaveTransactionRates
 import org.aristonis.mywallet.domain.usecase.SetTheme
@@ -79,6 +80,9 @@ object UseCaseModule {
 
     @Provides @Singleton
     fun provideSetAccountArchived(accounts: AccountRepository): SetAccountArchived = SetAccountArchived(accounts)
+
+    @Provides @Singleton
+    fun provideSetDefaultAccount(accounts: AccountRepository): SetDefaultAccount = SetDefaultAccount(accounts)
 
     @Provides @Singleton
     fun provideCreateCategory(

@@ -154,6 +154,34 @@ class AddTransactionPreselectionTest {
         }
     }
 
+    private val bank = account(10).copy(name = "Bank")
+    private val cash = account(11).copy(name = "Cash", sortOrder = -1)
+
+    @Test
+    fun `the default account is preselected instead of the first by name`() = runTest {
+        val f = Fixture(listOf(bank, cash))
+        advanceUntilIdle()
+
+        assertEquals(11L, f.state.selectedAccountId)
+    }
+
+    @Test
+    fun `a form opened for an account keeps that account when another is the default`() = runTest {
+        val f = Fixture(listOf(bank, cash), accountId = 10)
+        advanceUntilIdle()
+
+        assertEquals(10L, f.state.selectedAccountId)
+    }
+
+    @Test
+    fun `pay card leaves the paying account empty when a default exists`() = runTest {
+        val f = Fixture(listOf(bank, cash, card3), accountId = 3, payCard = true)
+        advanceUntilIdle()
+
+        assertNull(f.state.selectedAccountId)
+        assertEquals(3L, f.state.destAccountId)
+    }
+
     @Test
     fun `pay card opens a transfer into the card with the source left for the user`() = runTest {
         val f = Fixture(listOf(cash1, cash2, card3), accountId = 3, payCard = true)

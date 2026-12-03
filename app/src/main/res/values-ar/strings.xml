@@ -19,6 +19,7 @@
     <string name="action_show">عرض</string>
     <string name="action_rename">إعادة تسمية</string>
     <string name="action_archive">أرشفة</string>
+    <string name="action_make_default">اجعله الافتراضي</string>
     <string name="action_unarchive">إلغاء الأرشفة</string>
     <string name="action_replace">استبدال</string>
     <string name="action_switch">تبديل</string>
@@ -67,6 +68,7 @@
     <string name="manage_accounts_no_active">لا توجد حسابات نشطة</string>
     <string name="manage_accounts_empty">لا توجد حسابات بعد.</string>
     <string name="account_archived">مؤرشف</string>
+    <string name="account_default">افتراضي</string>
     <string name="account_type_and_currency">%1$s · %2$s</string>
     <string name="account_archive_instead">يحتوي على معاملات — يمكنك أرشفته</string>
     <string name="delete_account_title">حذف %1$s؟</string>

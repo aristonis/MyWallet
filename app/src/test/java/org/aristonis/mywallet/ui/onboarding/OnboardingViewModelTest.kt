@@ -267,4 +267,5 @@ private class FakeAccountRepository : AccountRepository {
     }
 
     override suspend fun delete(id: Long) { items.value = items.value.filterNot { it.id == id } }
+    override suspend fun makeDefault(id: Long) = error("not used by this test")
 }

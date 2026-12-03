@@ -41,6 +41,7 @@ import org.aristonis.mywallet.domain.usecase.ObserveDebts
 import org.aristonis.mywallet.domain.usecase.ObserveLedgerHealth
 import org.aristonis.mywallet.domain.usecase.RenameCategory
 import org.aristonis.mywallet.domain.usecase.SetAccountArchived
+import org.aristonis.mywallet.domain.usecase.SetDefaultAccount
 import org.aristonis.mywallet.domain.usecase.UpdateAccount
 import org.aristonis.mywallet.ui.account.EditAccountViewModel
 import org.aristonis.mywallet.ui.account.ManageAccountsViewModel
@@ -132,7 +133,7 @@ internal class UnreadableScreenDatabase(kind: String) : AutoCloseable {
         UpdateAccount(currencies, accounts, ledger), MoneyParser(Locale.US), errors)
 
     fun deleteAccount() = ManageAccountsViewModel(accounts, ledger, currencies, formatter, Dispatchers.Default,
-        SetAccountArchived(accounts), DeleteAccount(accounts, ledger), health, errors)
+        SetAccountArchived(accounts), SetDefaultAccount(accounts), DeleteAccount(accounts, ledger), health, errors)
 
     /**
      * Gives the unreadable entry a leg on Ali's debt and puts Omar's debt beside it with a readable

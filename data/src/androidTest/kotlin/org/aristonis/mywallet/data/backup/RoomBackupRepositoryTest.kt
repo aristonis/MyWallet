@@ -46,7 +46,7 @@ class RoomBackupRepositoryTest {
     )
     private val accounts = listOf(
         AccountEntity(id = 1, name = "Cash", typeKey = "cash", currencyCode = "USD", openingBalanceAmount = "100.50"),
-        AccountEntity(id = 2, name = "Bank", typeKey = "card", currencyCode = "EUR", openingBalanceAmount = "0.00"),
+        AccountEntity(id = 2, name = "Bank", typeKey = "card", currencyCode = "EUR", openingBalanceAmount = "0.00", sortOrder = -1),
     )
     private val rates = listOf(RateEntity(currencyCode = "EUR", rateToBase = "1.086956"))
     private val entries = listOf(

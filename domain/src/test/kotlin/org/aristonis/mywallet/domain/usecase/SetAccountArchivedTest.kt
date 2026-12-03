@@ -47,6 +47,17 @@ class SetAccountArchivedTest {
         assertEquals(limit, accounts.findById(1)!!.creditLimit)
     }
 
+    @Test
+    fun archiveThenUnarchiveKeepsTheSortOrder() = runTest {
+        val accounts = FakeAccountRepository(listOf(account(1).copy(sortOrder = -1)))
+
+        SetAccountArchived(accounts).invoke(1, archived = true)
+        assertEquals(-1, accounts.findById(1)!!.sortOrder)
+        SetAccountArchived(accounts).invoke(1, archived = false)
+
+        assertEquals(-1, accounts.findById(1)!!.sortOrder)
+    }
+
     @Test(expected = WalletException.AccountNotFound::class)
     fun unknownAccountFailsLoud() = runTest {
         SetAccountArchived(FakeAccountRepository()).invoke(99, archived = true)

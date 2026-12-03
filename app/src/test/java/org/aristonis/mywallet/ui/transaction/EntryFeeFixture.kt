@@ -32,7 +32,7 @@ internal class EntryFeeFixture(
     missingRole: Boolean = false,
 ) {
     val accounts = FakeAccountRepository(listOf(
-        Account(1, "Wallet", "cash", "USD", Money.zero("USD"),
+        Account(1, "Aaa wallet", "cash", "USD", Money.zero("USD"),
             defaultFee = FeeRule(FeeMode.PERCENT, BigDecimal("2"))),
         Account(2, "Cash", "cash", "USD", Money.zero("USD")),
         Account(3, "Euro", "cash", "EUR", Money.zero("EUR")),

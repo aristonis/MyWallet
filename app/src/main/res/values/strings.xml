@@ -22,6 +22,7 @@
     <string name="action_show">Show</string>
     <string name="action_rename">Rename</string>
     <string name="action_archive">Archive</string>
+    <string name="action_make_default">Make default</string>
     <string name="action_unarchive">Unarchive</string>
     <string name="action_replace">Replace</string>
     <string name="action_switch">Switch</string>
@@ -89,6 +90,7 @@
     <string name="manage_accounts_no_active">No active accounts</string>
     <string name="manage_accounts_empty">No accounts yet.</string>
     <string name="account_archived">Archived</string>
+    <string name="account_default">Default</string>
     <string name="account_type_and_currency">%1$s · %2$s</string>
     <string name="account_archive_instead">Has transactions — archive instead</string>
     <string name="delete_account_title">Delete %1$s?</string>

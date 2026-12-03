@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -18,6 +19,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +66,7 @@ fun ManageAccountsScreen(
         state = state,
         onArchive = viewModel::archive,
         onUnarchive = viewModel::unarchive,
+        onMakeDefault = viewModel::makeDefault,
         onDelete = viewModel::delete,
         onEdit = onEditAccount,
         onOpen = onOpenAccount,
@@ -84,10 +87,22 @@ internal fun ManageAccountsContent(
     onDone: () -> Unit,
     onRetry: () -> Unit,
     onOpen: (Long) -> Unit = {},
+    onMakeDefault: (Long) -> Unit = {},
 ) {
     val dimensions = WalletTheme.dimensions
     // Deleting an account is destructive, so it goes through a confirm dialog keyed on the pending id.
     var pendingDelete by remember { mutableStateOf<ManageAccountRow?>(null) }
+    val listState = rememberLazyListState()
+    // The new default moves to the top of the list. The list keeps its scroll on the rows that were in
+    // view, so without this the user would not see the change; scroll only once the new order arrives.
+    var pendingDefault by remember { mutableStateOf<Long?>(null) }
+    val firstActiveId = state.rows.firstOrNull { !it.account.archived }?.account?.id
+    LaunchedEffect(firstActiveId, pendingDefault) {
+        if (pendingDefault != null && pendingDefault == firstActiveId) {
+            listState.animateScrollToItem(0)
+            pendingDefault = null
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -140,6 +155,7 @@ internal fun ManageAccountsContent(
                     // Without a bound the list asks for the height of all its rows, pushing the last
                     // of them past the bottom of the screen where no scroll can reach them.
                     modifier = Modifier.weight(1f),
+                    state = listState,
                     contentPadding = PaddingValues(bottom = dimensions.sectionGap),
                 ) {
                     val active = state.rows.filterNot { it.account.archived }
@@ -163,6 +179,10 @@ internal fun ManageAccountsContent(
                             onOpen = { onOpen(row.account.id) },
                             onArchive = { onArchive(row.account.id) },
                             onUnarchive = { onUnarchive(row.account.id) },
+                            onMakeDefault = {
+                                pendingDefault = row.account.id
+                                onMakeDefault(row.account.id)
+                            },
                             onDeleteRequest = { pendingDelete = row },
                         )
                     }
@@ -185,6 +205,10 @@ internal fun ManageAccountsContent(
                             onOpen = { onOpen(row.account.id) },
                             onArchive = { onArchive(row.account.id) },
                             onUnarchive = { onUnarchive(row.account.id) },
+                            onMakeDefault = {
+                                pendingDefault = row.account.id
+                                onMakeDefault(row.account.id)
+                            },
                             onDeleteRequest = { pendingDelete = row },
                         )
                     }

@@ -211,6 +211,7 @@ private class FakeAccountRepository(initial: List<Account>) : AccountRepository 
     override suspend fun findById(id: Long): Account? = items.value.firstOrNull { it.id == id }
     override suspend fun upsert(account: Account): Long = account.id
     override suspend fun delete(id: Long) { items.value = items.value.filterNot { it.id == id } }
+    override suspend fun makeDefault(id: Long) = error("not used by this test")
 }
 
 private class FakeCurrencyRepository(initial: List<Currency>) : CurrencyRepository {

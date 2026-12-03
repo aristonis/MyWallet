@@ -1,7 +1,9 @@
 package org.aristonis.mywallet.domain.usecase
 
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.aristonis.mywallet.domain.error.WalletException
+import org.aristonis.mywallet.domain.model.Account
 import org.aristonis.mywallet.domain.model.Currency
 import org.aristonis.mywallet.domain.model.FeeMode
 import org.aristonis.mywallet.domain.model.FeeRule
@@ -41,6 +43,21 @@ class CreateAccountTest {
         assertEquals(1L, id)
         assertEquals("Cash", accounts.findById(1)?.name)
         assertEquals(Money.of("100", "USD"), accounts.findById(1)?.openingBalance)
+    }
+
+    @Test
+    fun aNewAccountNeverTakesTheDefault() = runTest {
+        val accounts = FakeAccountRepository(listOf(
+            Account(1, "Bank", "bank", "USD", Money.zero("USD")),
+            Account(2, "Cash", "cash", "USD", Money.zero("USD"), sortOrder = -1),
+        ))
+        val createAccount = CreateAccount(FakeCurrencyRepository(listOf(Currency("USD", "$", 2))), accounts)
+
+        val id = createAccount(name = "Atm", typeKey = "cash", currencyCode = "USD",
+            openingBalance = Money.zero("USD"), defaultFee = null)
+
+        assertEquals(0, accounts.findById(id)!!.sortOrder)
+        assertEquals(listOf("Cash", "Atm", "Bank"), accounts.observeAll().first().map { it.name })
     }
 
     @Test

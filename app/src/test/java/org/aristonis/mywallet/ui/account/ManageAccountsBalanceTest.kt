@@ -18,6 +18,7 @@ import org.aristonis.mywallet.domain.model.Money
 import org.aristonis.mywallet.domain.port.AccountLeg
 import org.aristonis.mywallet.domain.usecase.DeleteAccount
 import org.aristonis.mywallet.domain.usecase.SetAccountArchived
+import org.aristonis.mywallet.domain.usecase.SetDefaultAccount
 import org.aristonis.mywallet.ui.HealthLedger
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -48,7 +49,7 @@ class ManageAccountsBalanceTest {
         val vm = ManageAccountsViewModel(
             accounts, ledger,
             FakeCurrencyRepository(listOf(Currency("USD", "$", 2), Currency("EUR", "€", 3))),
-            MoneyFormatter(Locale.US), dispatcher, SetAccountArchived(accounts), DeleteAccount(accounts, ledger),
+            MoneyFormatter(Locale.US), dispatcher, SetAccountArchived(accounts), SetDefaultAccount(accounts), DeleteAccount(accounts, ledger),
             ledger.health(), RecordingErrorReporter(),
         )
         backgroundScope.launch { vm.state.collect {} }

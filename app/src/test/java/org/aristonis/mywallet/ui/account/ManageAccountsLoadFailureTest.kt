@@ -16,6 +16,7 @@ import org.aristonis.mywallet.domain.model.Money
 import org.aristonis.mywallet.domain.port.UnreadableRowRef
 import org.aristonis.mywallet.domain.usecase.DeleteAccount
 import org.aristonis.mywallet.domain.usecase.SetAccountArchived
+import org.aristonis.mywallet.domain.usecase.SetDefaultAccount
 import org.aristonis.mywallet.ui.HealthLedger
 import org.aristonis.mywallet.ui.message.UiMessage
 import org.junit.After
@@ -40,7 +41,7 @@ class ManageAccountsLoadFailureTest {
 
     private fun viewModel() = ManageAccountsViewModel(
         accounts, ledger, FakeCurrencyRepository(listOf(Currency("USD", "$", 2))), MoneyFormatter(Locale.US), dispatcher,
-        SetAccountArchived(accounts), DeleteAccount(accounts, ledger), ledger.health(), errors,
+        SetAccountArchived(accounts), SetDefaultAccount(accounts), DeleteAccount(accounts, ledger), ledger.health(), errors,
     )
 
     @Test fun unknownKindStopsAccountDeletionAndRetryReadsRepairedLedger() = runTest {

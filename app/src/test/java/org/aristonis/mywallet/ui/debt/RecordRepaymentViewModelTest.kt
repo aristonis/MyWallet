@@ -59,6 +59,20 @@ class RecordRepaymentViewModelTest {
         }
     }
 
+    @Test fun theRepaymentFormPreselectsTheDefaultAccount() = runTest(work) {
+        val bank = account().copy(id = 3, name = "Bank")
+        val cash = account().copy(id = 4, name = "Cash", sortOrder = -1)
+        val vm = repaymentRig(accounts = listOf(bank, cash)).repayment().also { watch(it) }
+        try {
+            vm.load(debtId = 1)
+            runCurrent()
+
+            assertEquals(4L, vm.state.value.accountId)
+        } finally {
+            vm.viewModelScope.cancel()
+        }
+    }
+
     @Test fun explicitCrossCurrencyPrincipalsUseTheTypedPairRateWithoutABaseFxRate() = runTest(work) {
         val rig = repaymentRig(account = account(currency = "EUR"))
         val vm = rig.repayment().also { watch(it) }
@@ -350,7 +364,7 @@ class RecordRepaymentViewModelTest {
     }
 
     @Test fun theInterestInputClearsWhenTheAccountCurrencyChanges() = runTest(work) {
-        val euro = account(currency = "EUR").copy(id = 3, name = "Euro wallet")
+        val euro = account(currency = "EUR").copy(id = 3, name = "Wallet in euro")
         val rig = repaymentRig(accounts = listOf(account(), euro))
         val vm = rig.repayment().also { watch(it) }
         try {
