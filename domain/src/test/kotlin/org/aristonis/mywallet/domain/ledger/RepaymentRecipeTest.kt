@@ -2,11 +2,14 @@ package org.aristonis.mywallet.domain.ledger
 
 import org.aristonis.mywallet.domain.model.DebtSide.I_OWE
 import org.aristonis.mywallet.domain.model.DebtSide.OWED_TO_ME
+import org.aristonis.mywallet.domain.model.Money
 import org.aristonis.mywallet.domain.model.Transaction
+import org.aristonis.mywallet.domain.service.CurrencyConverter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.math.BigDecimal
+import java.math.RoundingMode
 
 /** Repayments as stored legs: what each side writes, what the reader refuses, and the examples. */
 class RepaymentRecipeTest : DebtRecipeFixtures() {
@@ -127,14 +130,107 @@ class RepaymentRecipeTest : DebtRecipeFixtures() {
     }
 
     @Test
-    fun aCrossCurrencyRepaymentKeepsItsPrincipalAsSavedWithoutRecomputingIt() {
-        // Paying a debt off in full is priced from the debt side: the debt drops by exactly what
-        // remained and the account amount is derived at the pair rate, so the two need not
-        // multiply back to each other. The reader keeps what was saved.
-        val payTheRest = repaymentCrossCurrency.copy(principal = usd("125.03"))
+    fun aRoundedFullPayoffWhoseConversionIsOffByLessThanOneAccountUnitReads() {
+        // 100.00 USD at 0.00007 is 1,428,571.43 SYP, which the save rounds to a whole SYP.
+        val payTheRest = repaymentCrossCurrency.copy(
+            accountAmount = syp("1478571"), principal = usd("100.00"), pairRate = BigDecimal("0.00007"),
+        )
 
         assertRoundTrip(payTheRest)
     }
+
+    @Test
+    fun aCrossCurrencyRepaymentWhoseAccountAmountDoesNotMatchItsPrincipalAtTheRateIsUnreadable() {
+        val parts = repaymentCrossCurrency.copy(principal = usd("125.03")).toParts()
+
+        assertUnreadable(parts)
+    }
+
+    @Test
+    fun aCrossCurrencyRepaymentWithoutInterestPricedByConversionReadsWhenTheRateDoesNotDivideEvenly() {
+        val rate = BigDecimal("0.000076923")
+        val principal = usd("100.00")
+        val account = principal.amount.divide(rate, 0, RoundingMode.HALF_UP)
+        val entry = repaymentCrossCurrency.copy(
+            accountAmount = Money.of(account, "SYP"), principal = principal, interest = null,
+            interestCategoryId = null, interestRateToBase = null, pairRate = rate,
+        )
+
+        assertRoundTrip(entry)
+    }
+
+    @Test
+    fun aCrossCurrencyRepaymentWithTypedLargeAmountsAndADerivedRateReads() {
+        val account = syp("9876543210")
+        val principal = usd("759734.09")
+        val rate = principal.amount.divide(account.amount, CurrencyConverter.RATE_SCALE, RoundingMode.HALF_UP)
+        val entry = repaymentCrossCurrency.copy(
+            accountAmount = account, principal = principal, interest = null,
+            interestCategoryId = null, interestRateToBase = null, pairRate = rate,
+        )
+
+        assertRoundTrip(entry)
+    }
+
+    @Test
+    fun typedAmountsWithExtraDigitsOnBothSidesRead() {
+        val account = syp("9876543210.123")
+        val principal = usd("759734.091234")
+        val rate = principal.amount.divide(account.amount, CurrencyConverter.RATE_SCALE, RoundingMode.HALF_UP)
+        val entry = repaymentCrossCurrency.copy(
+            accountAmount = account, principal = principal, interest = null,
+            interestCategoryId = null, interestRateToBase = null, pairRate = rate,
+        )
+
+        assertRoundTrip(entry)
+    }
+
+    @Test
+    fun amountsStoredWithTrailingZerosBeyondTheCurrencyDecimalsRead() {
+        val entry = repaymentCrossCurrency.copy(
+            accountAmount = syp("1300000.000"), principal = usd("125.000000"), interest = syp("50000.000"),
+        )
+
+        assertRoundTrip(entry)
+    }
+
+    @Test
+    fun aCrossCurrencyRepaymentOfInterestOnlyReads() {
+        val entry = repaymentCrossCurrency.copy(accountAmount = syp("50000"), principal = usd("0.00"))
+
+        assertRoundTrip(entry)
+    }
+
+    @Test
+    fun aCrossCurrencyPayingRepaymentWhoseInterestLegWasLostIsUnreadable() {
+        val example = examples().single { it.id == 5L }
+
+        assertRoundTrip(example)
+        assertUnreadable(withoutInterestLeg(example.toParts()))
+    }
+
+    @Test
+    fun aCrossCurrencyCollectingRepaymentWhoseInterestLegWasLostIsUnreadable() {
+        val example = examples().single { it.id == 6L }
+
+        assertRoundTrip(example)
+        assertUnreadable(withoutInterestLeg(example.toParts()))
+    }
+
+    @Test
+    fun aCrossCurrencyRepaymentWhoseInterestChangedByAMinorUnitOrMoreIsUnreadable() {
+        val parts = repaymentCrossCurrency.toParts()
+
+        listOf("50001", "49999", "60000", "1").forEach { changed ->
+            assertUnreadable(
+                parts.copy(legs = parts.legs.map { if (it.role == LegRole.INTEREST_PAID) it.copy(amount = syp(changed)) else it }),
+            )
+        }
+    }
+
+    private fun withoutInterestLeg(parts: EntryParts) = parts.copy(
+        legs = parts.legs.filter { it.role != LegRole.INTEREST_PAID && it.role != LegRole.INTEREST_RECEIVED },
+    )
 
     @Test
     fun aRepaymentWhoseDebtLegGrowsOrWhoseAccountLegPointsTheWrongWayIsUnreadable() {

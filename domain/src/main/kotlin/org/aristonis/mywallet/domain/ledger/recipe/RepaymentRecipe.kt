@@ -12,6 +12,7 @@ import org.aristonis.mywallet.domain.model.CategoryRole
 import org.aristonis.mywallet.domain.model.DebtSide
 import org.aristonis.mywallet.domain.model.Money
 import org.aristonis.mywallet.domain.model.Transaction
+import org.aristonis.mywallet.domain.service.CurrencyConverter
 import java.math.BigDecimal
 import java.time.LocalDate
 
@@ -22,9 +23,9 @@ import java.time.LocalDate
  * booked in the account's currency.
  *
  * In one currency the money moved is exactly principal plus interest. Across currencies the rate
- * between the account and the debt sits on the header, and the principal is kept as saved: paying a
- * debt off in full is priced from the debt side (the debt drops by exactly what remained), so the
- * account amount and the principal need not convert back to each other at that rate.
+ * between the account and the debt sits on the header. The account amount less the interest must
+ * be the principal as the save priced it (see [readPairRate]), so a lost or changed interest leg
+ * shows instead of leaving money in no category.
  */
 object RepaymentRecipe : EntryRecipe<Transaction.Repayment> {
 
@@ -134,6 +135,12 @@ object RepaymentRecipe : EntryRecipe<Transaction.Repayment> {
     /**
      * The stored pair rate, checked against the currencies. In one currency there is none and the
      * account amount must be principal plus interest; across currencies it is required and above zero.
+     *
+     * Across currencies the account amount less the interest is the account principal, and it must be
+     * what the save priced: the debt principal converted at the pair rate and rounded to the account
+     * principal's own digits, or, when the amounts were typed, the amount the stored rate was derived
+     * from. A lost or changed interest leg then no longer matches. This mirrors RepaymentPricing, so a
+     * change to that pricing must change this check too.
      */
     private fun readPairRate(stored: BigDecimal?, accountAmount: Money, principal: Money, interest: Leg?): BigDecimal? {
         if (accountAmount.currencyCode == principal.currencyCode) {
@@ -144,7 +151,20 @@ object RepaymentRecipe : EntryRecipe<Transaction.Repayment> {
         }
         val pairRate = requireNotNull(stored) { "a cross-currency repayment needs its pair rate" }
         require(pairRate.signum() > 0) { "repayment pair rate $pairRate is not above zero" }
+        val accountPrincipal = interest?.let { accountAmount - it.amount } ?: accountAmount
+        require(isPricedAsSaved(accountPrincipal.amount, principal.amount, pairRate)) {
+            "account amount $accountAmount less interest does not match principal $principal at pair rate $pairRate"
+        }
         return pairRate
+    }
+
+    private fun isPricedAsSaved(accountPrincipal: BigDecimal, principal: BigDecimal, pairRate: BigDecimal): Boolean {
+        val digits = accountPrincipal.stripTrailingZeros().scale().coerceAtLeast(0)
+        val converted = principal.divide(pairRate, digits, CurrencyConverter.ROUNDING)
+        if (accountPrincipal.compareTo(converted) == 0) return true
+        if (accountPrincipal.signum() <= 0) return false
+        val derivedRate = principal.divide(accountPrincipal, CurrencyConverter.RATE_SCALE, CurrencyConverter.ROUNDING)
+        return pairRate.compareTo(derivedRate) == 0
     }
 
     private fun interestRole(side: DebtSide): LegRole = when (side) {
