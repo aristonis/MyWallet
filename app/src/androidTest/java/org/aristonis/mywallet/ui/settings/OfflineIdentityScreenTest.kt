@@ -1,11 +1,13 @@
 package org.aristonis.mywallet.ui.settings
 
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -43,16 +45,18 @@ class OfflineIdentityScreenTest {
     fun aboutOpensTheOfflineApacheLicenseAndReturns() {
         var showingLicense by mutableStateOf(false)
         compose.setContent {
-            MyWalletTheme(dynamicColor = false) {
-                if (showingLicense) {
-                    AppLicenseScreen(onDone = { showingLicense = false })
-                } else {
-                    AboutScreen(
-                        onDone = {},
-                        onLicense = { showingLicense = true },
-                        onPrivacy = {},
-                        onSupport = {},
-                    )
+            CompositionLocalProvider(LocalUriHandler provides NoBrowserUriHandler) {
+                MyWalletTheme(dynamicColor = false) {
+                    if (showingLicense) {
+                        AppLicenseScreen(onDone = { showingLicense = false })
+                    } else {
+                        AboutScreen(
+                            onDone = {},
+                            onLicense = { showingLicense = true },
+                            onPrivacy = {},
+                            onSupport = {},
+                        )
+                    }
                 }
             }
         }

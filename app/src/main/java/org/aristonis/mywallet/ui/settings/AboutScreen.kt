@@ -33,6 +33,9 @@ private const val SITE_URL = "https://aristonis.org"
  *
  * The version is the point: it is the first thing anyone needs when reporting something that went
  * wrong, and asking a user to find it in the system settings is asking them to give up.
+ *
+ * Privacy and License open the site pages in the browser; [onPrivacy] and [onLicense] show the
+ * offline copies when no app can open the link.
  */
 @Composable
 fun AboutScreen(
@@ -94,7 +97,7 @@ fun AboutScreen(
                         label = stringResource(R.string.identity_privacy_title),
                         supporting = stringResource(R.string.w2_about_privacy_summary),
                         icon = WalletIcons.About,
-                        onClick = onPrivacy,
+                        onClick = { openLegalPage(uriHandler, LegalLinks.PRIVACY, onPrivacy) },
                     )
                     SettingsRow(
                         label = stringResource(R.string.identity_support_title),
@@ -106,7 +109,7 @@ fun AboutScreen(
                         label = stringResource(R.string.identity_app_license_action),
                         supporting = stringResource(R.string.w2_about_license_summary),
                         icon = WalletIcons.About,
-                        onClick = onLicense,
+                        onClick = { openLegalPage(uriHandler, LegalLinks.LICENCE, onLicense) },
                     )
                 }
             }
