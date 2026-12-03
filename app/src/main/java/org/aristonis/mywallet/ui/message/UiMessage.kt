@@ -123,6 +123,7 @@ sealed interface UiMessage {
     // -- Tracking export -------------------------------------------------------------------------
 
     data object ExportInterrupted : UiMessage
+    data object PdfExportInterrupted : UiMessage
 
     /**
      * A failure with no specific handling. It exists so an unmapped exception still reaches the user

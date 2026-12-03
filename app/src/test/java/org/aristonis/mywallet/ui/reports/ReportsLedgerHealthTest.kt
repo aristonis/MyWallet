@@ -66,6 +66,9 @@ class ReportsLedgerHealthTest {
             errors = errors,
             exportTrackingCsv = unusedTrackingCsvExport(),
             documentIo = UnusedReportsDocumentIo,
+            pdfReports = UnusedPdfReportMaker,
+            shareFiles = unusedShareFiles(),
+            windowRequest = TrackingWindowRequest { 0L },
         )
     }
 

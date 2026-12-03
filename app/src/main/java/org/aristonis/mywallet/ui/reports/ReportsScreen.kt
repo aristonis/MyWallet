@@ -113,10 +113,14 @@ fun ReportsScreen(
             viewModel.onExportPickerFailed(error)
         }
     }
+    val pdfState by viewModel.pdfExportState.collectAsStateWithLifecycle()
+    PdfExportEffects(pdfState, viewModel)
     ReportsContent(state = state, windowActions = viewModel.windowActions, onRetry = viewModel::retry,
         onManageRates = onManageRates,
         exportState = exportState, onExport = viewModel::prepareExport,
         onExportResultShown = viewModel::consumeExportResult,
+        pdfExportState = pdfState, onSavePdf = viewModel::prepareSavePdf, onSharePdf = viewModel::prepareSharePdf,
+        onPdfResultShown = viewModel::consumePdfResult,
         onOpenSpendingBreakdown = onOpenSpendingBreakdown, onOpenNetWorth = onOpenNetWorth)
 }
 
@@ -141,6 +145,10 @@ internal fun ReportsContent(
     onExportResultShown: () -> Unit,
     onOpenSpendingBreakdown: ((TrackingWindow) -> Unit)? = null,
     onOpenNetWorth: ((TrackingWindow) -> Unit)? = null,
+    pdfExportState: ReportsExportState = ReportsExportState.Idle,
+    onSavePdf: () -> Unit = {},
+    onSharePdf: () -> Unit = {},
+    onPdfResultShown: () -> Unit = {},
 ) {
     val snackbar = remember { SnackbarHostState() }
     val exportMessage = when (exportState) {
@@ -152,6 +160,17 @@ internal fun ReportsContent(
         if (exportMessage != null) {
             snackbar.showSnackbar(exportMessage)
             onExportResultShown()
+        }
+    }
+    val pdfMessage = when (pdfExportState) {
+        ReportsExportState.Success -> stringResource(R.string.tracking_export_pdf_saved)
+        is ReportsExportState.Error -> pdfExportState.message.text()
+        else -> null
+    }
+    LaunchedEffect(pdfMessage) {
+        if (pdfMessage != null) {
+            snackbar.showSnackbar(pdfMessage)
+            onPdfResultShown()
         }
     }
     val expanded = rememberSaveable(stateSaver = ExpandedIdsSaver) { mutableStateOf(emptySet<Long>()) }
@@ -167,9 +186,10 @@ internal fun ReportsContent(
                 actions = {
                     DateRangeAction(window = state.window, onSelectRange = windowActions.onSelectRange)
                     TrackingExportMenu(
-                        enabled = !state.loadFailed && state.data is ReportsData.Ready &&
-                            exportState == ReportsExportState.Idle,
+                        enabled = canExport(state, exportState, pdfExportState),
                         onExport = onExport,
+                        onSavePdf = onSavePdf,
+                        onSharePdf = onSharePdf,
                     )
                 },
             )

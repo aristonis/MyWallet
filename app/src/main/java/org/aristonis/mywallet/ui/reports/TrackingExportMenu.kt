@@ -15,9 +15,9 @@ import androidx.compose.ui.res.stringResource
 import org.aristonis.mywallet.R
 import org.aristonis.mywallet.ui.icons.WalletIcons
 
-/** The Tracking overflow exports the visible dates after the report is readable. */
+/** The Tracking overflow exports the visible dates as CSV or PDF (saved or shared) once the report is readable. */
 @Composable
-internal fun TrackingExportMenu(enabled: Boolean, onExport: () -> Unit) {
+internal fun TrackingExportMenu(enabled: Boolean, onExport: () -> Unit, onSavePdf: () -> Unit = {}, onSharePdf: () -> Unit = {}) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     Box {
         IconButton(onClick = { expanded = true }, enabled = enabled) {
@@ -28,6 +28,16 @@ internal fun TrackingExportMenu(enabled: Boolean, onExport: () -> Unit) {
                 text = { Text(stringResource(R.string.tracking_export_csv)) },
                 enabled = enabled,
                 onClick = { expanded = false; onExport() },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.tracking_export_pdf_save)) },
+                enabled = enabled,
+                onClick = { expanded = false; onSavePdf() },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.tracking_export_pdf_share)) },
+                enabled = enabled,
+                onClick = { expanded = false; onSharePdf() },
             )
         }
     }

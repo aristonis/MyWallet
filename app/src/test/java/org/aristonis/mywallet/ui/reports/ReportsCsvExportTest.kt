@@ -126,6 +126,9 @@ class ReportsCsvExportTest {
             override suspend fun read(uri: Uri, block: suspend (InputStream) -> Unit) =
                 error("CSV never imports documents")
         },
+        pdfReports = UnusedPdfReportMaker,
+        shareFiles = unusedShareFiles(),
+        windowRequest = TrackingWindowRequest { 0L },
     )
 
     @Test

@@ -92,6 +92,7 @@ class ReportsViewModelTest {
         work: CoroutineDispatcher = dispatcher,
         errors: RecordingErrorReporter = RecordingErrorReporter(),
         categoryRepo: FakeCategoryRepository = FakeCategoryRepository(categories),
+        windowRequest: TrackingWindowRequest = TrackingWindowRequest { 0L },
     ): ReportsViewModel {
         val currencyRepo = FakeCurrencyRepository(currencies)
         val settingsRepo = FakeSettingsRepository(Settings(baseCurrencyCode = base))
@@ -107,6 +108,9 @@ class ReportsViewModelTest {
             errors = errors,
             exportTrackingCsv = unusedTrackingCsvExport(),
             documentIo = UnusedReportsDocumentIo,
+            pdfReports = UnusedPdfReportMaker,
+            shareFiles = unusedShareFiles(),
+            windowRequest = windowRequest,
         )
     }
 
@@ -117,6 +121,39 @@ class ReportsViewModelTest {
         Transaction.Expense(id = 0, accountId = 1, amount = amount, categoryId = category, subCategoryId = sub, date = date)
 
     private fun ready(state: ReportsUiState): ReportsData.Ready = state.data as ReportsData.Ready
+
+    @Test
+    fun aWindowRequestedFromHomeOpensOnThatMonthOnceAndLeavesLaterVisitsAlone() = runTest {
+        val request = TrackingWindowRequest { 0L }
+        val lastMonth = TrackingWindow.Period(TrackingPeriod.MONTH, LocalDate.of(2026, 6, 1))
+        request.post(lastMonth)
+        val vm = buildVm(transactions = emptyList(), windowRequest = request)
+        backgroundScope.launch { vm.state.collect {} }
+        advanceUntilIdle()
+
+        assertEquals(lastMonth, vm.state.value.window)
+
+        vm.step(1)
+        vm.onScreenStart()
+        advanceUntilIdle()
+        assertEquals(TrackingWindow.Period(TrackingPeriod.MONTH, LocalDate.of(2026, 7, 1)), vm.state.value.window)
+    }
+
+    @Test
+    fun aWindowRequestedWhileTheScreenIsAlreadyOpenMovesIt() = runTest {
+        val request = TrackingWindowRequest { 0L }
+        val vm = buildVm(transactions = emptyList(), windowRequest = request)
+        backgroundScope.launch { vm.state.collect {} }
+        advanceUntilIdle()
+        vm.selectPeriod(TrackingPeriod.YEAR)
+
+        val lastMonth = TrackingWindow.Period(TrackingPeriod.MONTH, LocalDate.of(2026, 6, 1))
+        request.post(lastMonth)
+        vm.onScreenStart()
+        advanceUntilIdle()
+
+        assertEquals(lastMonth, vm.state.value.window)
+    }
 
     @Test
     fun defaultPeriodIsMonth_andSummarizesInPeriodIncomeExpenseNet() = runTest {

@@ -19,15 +19,19 @@ import org.aristonis.mywallet.domain.usecase.ExportTrackingCsv
 import org.aristonis.mywallet.domain.usecase.ObserveLedgerHealth
 import org.aristonis.mywallet.ui.message.UiMessage
 import org.aristonis.mywallet.ui.settings.DocumentIo
+import java.io.File
 import java.io.OutputStream
 import kotlin.coroutines.cancellation.CancellationException
 
-/** CSV preflight finishes before Ready permits a document picker to open. */
+/** Preflight finishes before Ready permits a document picker to open; shared by the CSV and PDF exports. */
 sealed interface ReportsExportState {
     data object Idle : ReportsExportState
     data object Preparing : ReportsExportState
     data class Ready(val fileName: String) : ReportsExportState
     data object AwaitingDestination : ReportsExportState
+
+    /** The PDF is on disk and ready for the share sheet; the CSV export never reaches this. */
+    data class ShareReady(val file: File) : ReportsExportState
     data object Writing : ReportsExportState
     data object Success : ReportsExportState
     data class Error(val message: UiMessage) : ReportsExportState

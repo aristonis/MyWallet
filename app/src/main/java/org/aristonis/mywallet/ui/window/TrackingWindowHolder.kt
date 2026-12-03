@@ -87,6 +87,9 @@ class TrackingWindowHolder(
     fun selectRange(first: LocalDate, second: LocalDate) =
         set(TrackingWindow.Custom(DateRange(minOf(first, second), maxOf(first, second))), today.today())
 
+    /** Shows exactly [window], as asked by another screen. */
+    fun show(window: TrackingWindow) = set(window, today.today())
+
     /** Leaves a custom range for the screen's starting point. */
     fun clearRange() {
         val now = today.today()

@@ -10,7 +10,7 @@
     <string name="identity_privacy_storage_heading">السجلات على جهازك</string>
     <string name="identity_privacy_storage">تُحفظ الحسابات والمعاملات التي تدخلها في هذا التطبيق على جهازك. قد تنطبق أيضًا إعدادات النسخ الاحتياطي في Android على بيانات التطبيق.</string>
     <string name="identity_privacy_export_heading">نسخ تختارها بنفسك</string>
-    <string name="identity_privacy_export">يمكن تصدير نسخة احتياطية للمحفظة من الإعدادات، وتصدير تقرير CSV من المتابعة. تختار مكان حفظ كل نسخة. تتحكم الوجهة التي تختارها في الملف المصدّر.</string>
+    <string name="identity_privacy_export">يمكن تصدير نسخة احتياطية للمحفظة من الإعدادات، وتصدير تقرير CSV أو PDF من المتابعة. تختار مكان حفظ كل نسخة. تتحكم الوجهة التي تختارها في الملف المصدّر.</string>
     <string name="identity_privacy_restore_heading">الاستعادة</string>
     <string name="identity_privacy_restore">تقرأ الاستعادة ملف النسخة الاحتياطية الذي تحدده وتستبدل بيانات المحفظة الحالية. اختر ملفًا تثق به.</string>
     <string name="identity_support_title">الدعم والأسئلة الشائعة</string>

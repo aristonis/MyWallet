@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The exported PDF report. Titles and rows reuse the Tracking, Home and Debts wording where it exists. -->
+    <string name="report_pdf_title">MyWallet report</string>
+    <string name="report_pdf_period">Period</string>
+    <string name="report_pdf_period_range">%1$s to %2$s</string>
+    <string name="report_pdf_made_on">Made on</string>
+    <string name="report_pdf_summary">Summary</string>
+    <string name="report_pdf_account">Account</string>
+    <string name="report_pdf_at_start">At start</string>
+    <string name="report_pdf_at_end">At end</string>
+    <string name="report_pdf_at_end_in">At end in %1$s</string>
+    <string name="report_pdf_total_in">Total in %1$s</string>
+    <string name="report_pdf_debts">Debts at period end</string>
+    <string name="report_pdf_note">Balances are worked back from today\'s records; converted values use today\'s rates.</string>
+    <string name="report_pdf_page">Page %1$d of %2$d</string>
+    <string name="report_pdf_archived_not_counted">Archived, not in total</string>
+    <!-- Tracking overflow menu and the share sheet. -->
+    <string name="tracking_export_pdf_save">Save PDF</string>
+    <string name="tracking_export_pdf_share">Share PDF</string>
+    <string name="tracking_export_pdf_saved">PDF saved</string>
+    <string name="tracking_export_pdf_interrupted">PDF export was interrupted. Try again.</string>
+    <string name="report_share_chooser">Share report</string>
+    <!-- The Home card for last month; %1$s is the month and year, such as March 2026. -->
+    <string name="report_card_title">%1$s report</string>
+    <string name="report_card_view">View</string>
+    <string name="report_card_share">Share PDF</string>
+    <string name="report_card_dismiss">Dismiss this report card</string>
+</resources>

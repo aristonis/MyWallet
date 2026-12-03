@@ -10,7 +10,7 @@
     <string name="identity_privacy_storage_heading">Records on your device</string>
     <string name="identity_privacy_storage">The accounts and transactions you enter are stored in this app on your device. Android backup settings may also apply to app data.</string>
     <string name="identity_privacy_export_heading">Copies you choose</string>
-    <string name="identity_privacy_export">Settings can export a wallet backup, and Tracking can export a CSV report. You choose where to save each copy. The destination you choose controls the exported file.</string>
+    <string name="identity_privacy_export">Settings can export a wallet backup, and Tracking can export a CSV or PDF report. You choose where to save each copy. The destination you choose controls the exported file.</string>
     <string name="identity_privacy_restore_heading">Restore</string>
     <string name="identity_privacy_restore">Restore reads the backup file you select and replaces the current wallet data. Choose a file you trust.</string>
     <string name="identity_support_title">Support and FAQ</string>

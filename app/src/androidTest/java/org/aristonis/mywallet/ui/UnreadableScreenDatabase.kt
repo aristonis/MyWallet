@@ -1,5 +1,6 @@
 package org.aristonis.mywallet.ui
 
+import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -50,8 +51,12 @@ import org.aristonis.mywallet.ui.debt.DebtsViewModel
 import org.aristonis.mywallet.ui.debt.TodaySource
 import org.aristonis.mywallet.ui.home.HomeViewModel
 import org.aristonis.mywallet.ui.reports.ReportsViewModel
+import org.aristonis.mywallet.ui.reports.TrackingWindowRequest
+import org.aristonis.mywallet.ui.reports.pdf.PdfReportMaker
+import org.aristonis.mywallet.ui.reports.pdf.ReportShareFiles
 import org.aristonis.mywallet.ui.settings.AndroidDocumentIo
 import org.aristonis.mywallet.ui.transaction.TransactionsListViewModel
+import java.io.File
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -119,7 +124,10 @@ internal class UnreadableScreenDatabase(kind: String) : AutoCloseable {
     fun tracking() = ReportsViewModel(ComputeCategoryBreakdown(ledger, fx), health, categories, currencies, formatter,
         TodayProvider { date }, SavedStateHandle(), Dispatchers.Default, errors,
         ExportTrackingCsv(RoomCsvExportSource(db, fx), RfcCsvEncoder()),
-        AndroidDocumentIo(ApplicationProvider.getApplicationContext()))
+        AndroidDocumentIo(ApplicationProvider.getApplicationContext()),
+        PdfReportMaker { error("the unreadable-row screens never render a PDF") },
+        ReportShareFiles(File(ApplicationProvider.getApplicationContext<Context>().cacheDir, "unused-reports")),
+        TrackingWindowRequest { 0L })
 
     fun debts() = DebtsViewModel(ObserveDebts(RoomDebtRepository(db), ledger, fx, RoomEntryRepository(db, db.entryDao()), flowOf(date)), currencies,
         formatter, TodaySource { Clock.fixed(date.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC) },

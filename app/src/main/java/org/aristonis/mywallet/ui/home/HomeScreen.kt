@@ -29,10 +29,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,6 +62,8 @@ import org.aristonis.mywallet.ui.components.StatusTone
 import org.aristonis.mywallet.ui.components.WalletTopAppBar
 import org.aristonis.mywallet.ui.format.bidiIsolate
 import org.aristonis.mywallet.ui.icons.WalletIcons
+import org.aristonis.mywallet.ui.message.UiMessage
+import org.aristonis.mywallet.ui.message.text
 import org.aristonis.mywallet.ui.icons.accountTypeIcon
 import org.aristonis.mywallet.ui.theme.MyWalletTheme
 import org.aristonis.mywallet.ui.theme.WalletTheme
@@ -74,10 +80,14 @@ fun HomeScreen(
     onSettings: () -> Unit,
     onDebts: () -> Unit,
     onOpenAccount: (Long) -> Unit,
+    onOpenTracking: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
+    reportCardViewModel: ReportCardViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     ReportDrawnWhen { !state.isLoading }
+    val reportCard by reportCardViewModel.card.collectAsStateWithLifecycle()
+    val reportMessage = rememberReportShareMessage(reportCardViewModel)
     HomeContent(
         state = state,
         onAddTransaction = onAddTransaction,
@@ -88,6 +98,12 @@ fun HomeScreen(
         onDebts = onDebts,
         onOpenAccount = onOpenAccount,
         onRetry = viewModel::retry,
+        reportCard = reportCard,
+        onViewReport = { reportCardViewModel.view(); onOpenTracking() },
+        onShareReport = reportCardViewModel::share,
+        onDismissReport = reportCardViewModel::dismiss,
+        reportMessage = reportMessage.value,
+        onReportMessageShown = { reportMessage.value = null },
     )
 }
 
@@ -103,9 +119,24 @@ internal fun HomeContent(
     onDebts: () -> Unit,
     onRetry: () -> Unit,
     onOpenAccount: (Long) -> Unit = {},
+    reportCard: ReportCardState? = null,
+    onViewReport: () -> Unit = {},
+    onShareReport: () -> Unit = {},
+    onDismissReport: () -> Unit = {},
+    reportMessage: UiMessage? = null,
+    onReportMessageShown: () -> Unit = {},
 ) {
     val dimensions = WalletTheme.dimensions
+    val snackbar = remember { SnackbarHostState() }
+    val reportMessageText = reportMessage?.text()
+    LaunchedEffect(reportMessageText) {
+        if (reportMessageText != null) {
+            snackbar.showSnackbar(reportMessageText)
+            onReportMessageShown()
+        }
+    }
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             WalletTopAppBar(title = stringResource(R.string.home_title)) {
                 TextButton(onClick = onDebts) { Text(stringResource(R.string.debts_title)) }
@@ -153,6 +184,17 @@ internal fun HomeContent(
                     Column(modifier = Modifier.padding(bottom = dimensions.regionGap)) {
                         HomeSummaryHero(state.summary, onManageRates, onDebts)
                     }
+                }
+            }
+            if (!state.loadFailed && reportCard != null) {
+                item(key = "report-card") {
+                    ReportCard(
+                        state = reportCard,
+                        onView = onViewReport,
+                        onShare = onShareReport,
+                        onDismiss = onDismissReport,
+                        modifier = Modifier.padding(bottom = dimensions.regionGap),
+                    )
                 }
             }
             if (!state.loadFailed && state.debtsBelowZero.isNotEmpty()) {

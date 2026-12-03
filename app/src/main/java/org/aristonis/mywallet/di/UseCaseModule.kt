@@ -9,12 +9,14 @@ import org.aristonis.mywallet.domain.port.BackupRepository
 import org.aristonis.mywallet.domain.port.CategoryRepository
 import org.aristonis.mywallet.domain.port.CategoryRoleRepository
 import org.aristonis.mywallet.domain.port.CurrencyRepository
+import org.aristonis.mywallet.domain.port.DebtRepository
 import org.aristonis.mywallet.domain.port.FxRepository
 import org.aristonis.mywallet.domain.port.LedgerQueries
 import org.aristonis.mywallet.domain.port.NetWorthLegReader
 import org.aristonis.mywallet.domain.port.RateRepository
 import org.aristonis.mywallet.domain.port.SettingsRepository
 import org.aristonis.mywallet.domain.port.TransactionRunner
+import org.aristonis.mywallet.domain.usecase.BuildPeriodReport
 import org.aristonis.mywallet.domain.usecase.ComputeCategoryBreakdown
 import org.aristonis.mywallet.domain.usecase.ComputeHomeSummary
 import org.aristonis.mywallet.domain.usecase.ComputeNetWorthSeries
@@ -141,6 +143,18 @@ object UseCaseModule {
         ledger: LedgerQueries,
         fx: FxRepository,
     ): ComputeCategoryBreakdown = ComputeCategoryBreakdown(ledger, fx)
+
+    @Provides @Singleton
+    fun provideBuildPeriodReport(
+        breakdown: ComputeCategoryBreakdown,
+        balances: GetAccountBalances,
+        ledger: LedgerQueries,
+        legs: NetWorthLegReader,
+        debts: DebtRepository,
+        categories: CategoryRepository,
+        fx: FxRepository,
+        today: TodayProvider,
+    ): BuildPeriodReport = BuildPeriodReport(breakdown, balances, ledger, legs, debts, categories, fx, today::today)
 
     @Provides @Singleton
     fun provideComputeNetWorthSeries(

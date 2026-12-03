@@ -212,6 +212,7 @@ private fun NavGraphBuilder.homeGraph(nav: NavHostController) {
                 onSettings = { nav.switchTab(WalletTab.SETTINGS) },
                 onDebts = { nav.navigate(tab.child(Leaf.DEBTS)) },
                 onOpenAccount = { id -> nav.navigate(tab.child(Leaf.ACCOUNT_DETAIL, id)) },
+                onOpenTracking = { nav.switchTab(WalletTab.TRACKING) },
             )
         }
         // Home shows every date, so a saved entry is always in view; outside the Transactions graph the

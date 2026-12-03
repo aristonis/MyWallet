@@ -38,6 +38,8 @@ import org.aristonis.mywallet.ui.label
 import org.aristonis.mywallet.ui.load.ReadAttempts
 import org.aristonis.mywallet.ui.load.loadFailure
 import org.aristonis.mywallet.ui.message.UiMessage
+import org.aristonis.mywallet.ui.reports.pdf.PdfReportMaker
+import org.aristonis.mywallet.ui.reports.pdf.ReportShareFiles
 import org.aristonis.mywallet.ui.settings.DocumentIo
 import org.aristonis.mywallet.ui.window.DateWindowActions
 import org.aristonis.mywallet.ui.window.TrackingWindowHolder
@@ -147,6 +149,9 @@ class ReportsViewModel @Inject constructor(
     private val errors: ErrorReporter,
     exportTrackingCsv: ExportTrackingCsv,
     documentIo: DocumentIo,
+    pdfReports: PdfReportMaker,
+    shareFiles: ReportShareFiles,
+    private val windowRequest: TrackingWindowRequest,
 ) : ViewModel() {
 
     private val holder = TrackingWindowHolder(
@@ -160,8 +165,20 @@ class ReportsViewModel @Inject constructor(
         viewModelScope, defaultDispatcher, observeLedgerHealth, exportTrackingCsv, documentIo, errors, savedStateHandle,
     )
 
+    private val pdfExport = TrackingPdfExport(
+        viewModelScope, defaultDispatcher, observeLedgerHealth, pdfReports, documentIo, shareFiles, errors, savedStateHandle,
+    )
+
+    init {
+        // A fresh screen should open on the requested window straight away, not flash the current month first.
+        applyWindowRequest()
+    }
+
     /** Separate from report reads so an export never replaces or freezes the visible totals. */
     val exportState: StateFlow<ReportsExportState> = csvExport.state
+
+    /** The PDF export's own state, so each export keeps its own picker; the menu offers neither while one runs. */
+    val pdfExportState: StateFlow<ReportsExportState> = pdfExport.state
 
     /** Captures the window now, before asynchronous preflight and the document picker. */
     fun prepareExport() = csvExport.prepare(holder.window.value.range)
@@ -178,6 +195,24 @@ class ReportsViewModel @Inject constructor(
     internal suspend fun runCsvWrite(open: suspend (suspend (OutputStream) -> Unit) -> Unit) = csvExport.write(open)
 
     fun consumeExportResult() = csvExport.consumeResult()
+
+    /** Builds the visible window's PDF; the screen then opens the document picker. */
+    fun prepareSavePdf() = pdfExport.prepareSave(holder.window.value.range)
+
+    /** Builds the visible window's PDF for the share sheet. */
+    fun prepareSharePdf() = pdfExport.prepareShare(holder.window.value.range)
+
+    fun onPdfPickerLaunched() = pdfExport.pickerLaunched()
+
+    fun onPdfPickerFailed(error: Exception) = pdfExport.pickerFailed(error)
+
+    fun completePdfSave(uri: Uri?) = pdfExport.complete(uri)
+
+    fun onPdfShareHandedOver() = pdfExport.shareHandedOver()
+
+    fun onPdfShareFailed(error: Exception) = pdfExport.shareFailed(error)
+
+    fun consumePdfResult() = pdfExport.consumeResult()
 
     /** The date bar's callbacks, already wired to this screen's window. */
     val windowActions: DateWindowActions get() = holder.actions
@@ -250,7 +285,14 @@ class ReportsViewModel @Inject constructor(
      * The screen is back in view. If it was showing the current month and the day has since moved
      * into the next one, it moves along; a month the user picked stays put.
      */
-    fun onScreenStart() = holder.refreshToday()
+    fun onScreenStart() {
+        holder.refreshToday()
+        applyWindowRequest()
+    }
+
+    private fun applyWindowRequest() {
+        windowRequest.take()?.let(holder::show)
+    }
 
     /**
      * Reads the window in force and the lookups again, after a failed read. The dates stay as they
