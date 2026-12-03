@@ -127,7 +127,7 @@ internal class DebtScreenRig(
     private val runner = object : TransactionRunner {
         override suspend fun <T> inTransaction(block: suspend () -> T): T = block()
     }
-    fun list() = DebtsViewModel(ObserveDebts(debtPort, ledger, fx, today.dates), ObserveLedgerHealth(ledger),
+    fun list() = DebtsViewModel(ObserveDebts(debtPort, ledger, fx, entryPort, today.dates), ObserveLedgerHealth(ledger),
         currencies, MoneyFormatter(Locale.US), today, work, errors)
     private val categories = FakeCategoryRepository(initialCategories)
     private val accounts = FakeAccountRepository(initialAccounts)

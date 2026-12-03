@@ -188,6 +188,11 @@ internal class FakeEntryRepository(initial: List<Transaction> = emptyList()) : E
         all.filter { entry -> entry.toParts().legs.any { (it.target as? LegTarget.Debt)?.id == debtId } }
     }
 
+    override fun observeOnAnyDebt(): Flow<List<Transaction>> = items.map { all ->
+        all.filter { entry -> entry.toParts().legs.any { it.target is LegTarget.Debt } }
+            .sortedWith(compareByDescending<Transaction> { it.date }.thenByDescending { it.id })
+    }
+
     override suspend fun entryIdsOnDebt(debtId: Long, excludingKinds: Set<String>): List<Long> =
         items.value.map { it.toParts() }.filter { row ->
             row.header.kind !in excludingKinds && row.legs.any { (it.target as? LegTarget.Debt)?.id == debtId }

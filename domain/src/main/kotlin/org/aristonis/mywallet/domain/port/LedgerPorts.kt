@@ -27,6 +27,12 @@ interface EntryRepository {
     fun observeOnDebt(debtId: Long): Flow<List<Transaction>>
 
     /**
+     * Complete entries with a leg on any debt, newest first, filtered in storage. One read serves the
+     * history of every debt, so a screen that lists many debts does not open one flow per debt.
+     */
+    fun observeOnAnyDebt(): Flow<List<Transaction>>
+
+    /**
      * Distinct ids of entries with a leg on [debtId], newest first. [excludingKinds] filters stored
      * headers before any entry is decoded; an empty set returns every matching id. This one-shot
      * read participates in the caller's transaction.

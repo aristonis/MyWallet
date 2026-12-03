@@ -33,7 +33,7 @@ class ObserveDebtsTest {
             Transaction.WriteOff(4, settled.side, settled.id, Money.of("10", "USD"), 1, date = queryDay),
             Transaction.WriteOff(5, negative.side, negative.id, Money.of("7", "EUR"), 1, date = queryDay)))
         val snapshot = ObserveDebts(FakeDebtRepository(listOf(open, settled, negative, queryDebt(9))),
-            FakeLedgerQueries(entries), FakeFxRepository(queryFx()), MutableStateFlow(queryDay))().first()
+            FakeLedgerQueries(entries), FakeFxRepository(queryFx()), entries, MutableStateFlow(queryDay))().first()
 
         assertEquals(setOf(1L, 2L, 3L), snapshot.debts.map { it.debt.id }.toSet())
         assertEquals(DebtState.SETTLED, snapshot.debts.first { it.debt.id == 2L }.state)
@@ -48,7 +48,7 @@ class ObserveDebtsTest {
         val entries = FakeEntryRepository(listOf(opening(mine, "15"), opening(theirs, "8"),
             Transaction.WriteOff(3, mine.side, mine.id, Money.of("5", "EUR"), 1, date = queryDay)))
         val fx = FakeFxRepository(queryFx(mapOf("EUR" to BigDecimal("1.25"))))
-        val observe = ObserveDebts(FakeDebtRepository(listOf(mine, theirs)), FakeLedgerQueries(entries), fx, MutableStateFlow(queryDay))
+        val observe = ObserveDebts(FakeDebtRepository(listOf(mine, theirs)), FakeLedgerQueries(entries), fx, entries, MutableStateFlow(queryDay))
 
         val seen = mutableListOf<DebtsSnapshot>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { observe().collect { seen.add(it) } }
@@ -61,7 +61,7 @@ class ObserveDebtsTest {
         val debt = queryDebt(1, "EUR")
         val entries = FakeEntryRepository(listOf(opening(debt, "15")))
         val snapshot = ObserveDebts(FakeDebtRepository(listOf(debt)), FakeLedgerQueries(entries),
-            FakeFxRepository(queryFx()), MutableStateFlow(queryDay))().first()
+            FakeFxRepository(queryFx()), entries, MutableStateFlow(queryDay))().first()
 
         assertEquals(Money.of("15", "EUR"), snapshot.debts.single().remaining)
         assertEquals(DebtTotals.MissingRate("EUR"), snapshot.totals)
@@ -69,7 +69,7 @@ class ObserveDebtsTest {
 
     @Test fun emptyWalletHasZeroTotals() = runTest {
         val snapshot = ObserveDebts(FakeDebtRepository(), FakeLedgerQueries(FakeEntryRepository()),
-            FakeFxRepository(queryFx()), MutableStateFlow(queryDay))().first()
+            FakeFxRepository(queryFx()), FakeEntryRepository(), MutableStateFlow(queryDay))().first()
         assertTrue(snapshot.debts.isEmpty())
         assertEquals(DebtTotals.Amounts(Money.zero("USD"), Money.zero("USD")), snapshot.totals)
     }
@@ -77,8 +77,9 @@ class ObserveDebtsTest {
     @Test fun midnightChangesAnUnpaidDebtFromOpenToOverdue() = runTest {
         val debt = queryDebt(1, due = queryDay)
         val today = MutableStateFlow(queryDay)
-        val observe = ObserveDebts(FakeDebtRepository(listOf(debt)), FakeLedgerQueries(FakeEntryRepository(listOf(opening(debt, "5")))),
-            FakeFxRepository(queryFx()), today)
+        val entries = FakeEntryRepository(listOf(opening(debt, "5")))
+        val observe = ObserveDebts(FakeDebtRepository(listOf(debt)), FakeLedgerQueries(entries),
+            FakeFxRepository(queryFx()), entries, today)
         val seen = mutableListOf<DebtsSnapshot>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { observe().collect { seen.add(it) } }
         assertEquals(DebtState.OPEN, seen.last().debts.single().state)
@@ -88,8 +89,9 @@ class ObserveDebtsTest {
     @Test fun missingRateRecoversOnTheSameCollectorAfterTheRateIsSet() = runTest {
         val debt = queryDebt(1, "EUR")
         val fx = FakeFxRepository(queryFx())
+        val entries = FakeEntryRepository(listOf(opening(debt, "10")))
         val observe = ObserveDebts(FakeDebtRepository(listOf(debt)),
-            FakeLedgerQueries(FakeEntryRepository(listOf(opening(debt, "10")))), fx, MutableStateFlow(queryDay))
+            FakeLedgerQueries(entries), fx, entries, MutableStateFlow(queryDay))
         val seen = mutableListOf<DebtsSnapshot>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { observe().collect { seen.add(it) } }
         assertEquals(DebtTotals.MissingRate("EUR"), seen.last().totals)
@@ -107,10 +109,41 @@ class ObserveDebtsTest {
         val ledger = FakeLedgerQueries(entries)
         val fx = FakeFxRepository(queryFx(mapOf("EUR" to BigDecimal("1.2345"))))
         val totals = ObserveDebts(FakeDebtRepository(listOf(mine, theirs, negative)), ledger, fx,
-            MutableStateFlow(queryDay))().first().totals as DebtTotals.Amounts
+            entries, MutableStateFlow(queryDay))().first().totals as DebtTotals.Amounts
         val home = ComputeHomeSummary(ledger, fx)(flowOf(emptyList())).first() as HomeSummary.Amounts
         assertEquals(home.iOwe, totals.iOwe)
         assertEquals(home.owedToMe, totals.owedToMe)
     }
 
+
+    @Test fun groupsTheVisibleDebtsByPersonConsistentWithTheFlatList() = runTest {
+        val owedToMe = queryDebt(1, "USD", DebtSide.OWED_TO_ME).copy(counterparty = "Ali")
+        val iOwe = queryDebt(2, "EUR").copy(counterparty = " ali ")
+        val other = queryDebt(3, "USD").copy(counterparty = "Bob")
+        val entries = FakeEntryRepository(listOf(opening(owedToMe, "100"), opening(iOwe, "10"), opening(other, "4")))
+        val fx = FakeFxRepository(queryFx(mapOf("EUR" to BigDecimal("1.25"))))
+        val snapshot = ObserveDebts(FakeDebtRepository(listOf(owedToMe, iOwe, other, queryDebt(9))),
+            FakeLedgerQueries(entries), fx, entries, MutableStateFlow(queryDay))().first()
+
+        assertEquals(listOf("Ali", "Bob"), snapshot.byPerson.active.map { it.name })
+        assertTrue(snapshot.byPerson.settled.isEmpty())
+        assertEquals(snapshot.debts.map { it.debt.id }.toSet(),
+            snapshot.byPerson.active.flatMap { p -> p.lines.flatMap { listOfNotNull(it.iOwe, it.owedToMe) } }.map { it.debt.id }.toSet())
+        val totals = snapshot.totals as DebtTotals.Amounts
+        assertEquals(totals.owedToMe, snapshot.byPerson.totals.owedToMe)
+        assertEquals(totals.iOwe, snapshot.byPerson.totals.iOwe)
+    }
+
+    @Test fun carriesTheHistoryOfEveryDebtOfAPersonInOneTimeline() = runTest {
+        val owedToMe = queryDebt(1, "USD", DebtSide.OWED_TO_ME).copy(counterparty = "Ali")
+        val iOwe = queryDebt(2, "EUR").copy(counterparty = "ali")
+        val other = queryDebt(3, "USD").copy(counterparty = "Bob")
+        val entries = FakeEntryRepository(listOf(opening(owedToMe, "100"), opening(iOwe, "10"), opening(other, "4")))
+        val snapshot = ObserveDebts(FakeDebtRepository(listOf(owedToMe, iOwe, other)), FakeLedgerQueries(entries),
+            FakeFxRepository(queryFx(emptyMap())), entries, MutableStateFlow(queryDay))().first()
+
+        val ali = snapshot.byPerson.active.first { it.name == "Ali" }
+        assertEquals(setOf(1L, 2L), ali.timeline.map { it.debtId }.toSet())
+        assertEquals(1, snapshot.byPerson.active.first { it.name == "Bob" }.timeline.size)
+    }
 }

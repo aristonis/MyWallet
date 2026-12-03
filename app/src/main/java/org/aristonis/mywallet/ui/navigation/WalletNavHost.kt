@@ -248,6 +248,8 @@ private fun NavGraphBuilder.homeGraph(nav: NavHostController) {
                 onOpenDebt = { id -> nav.navigate(tab.child(Leaf.DEBT_DETAIL, id)) },
                 onManageRates = { nav.navigate(tab.child(Leaf.RATES)) },
                 onAddDebt = { side -> nav.navigate(tab.addDebtRoute(side)) },
+                onEditEntry = { entryId -> nav.navigate(tab.child(Leaf.EDIT_TRANSACTION, entryId)) },
+                onEditRepayment = { debtId, repaymentId -> nav.navigate(tab.repaymentRoute(debtId, repaymentId)) },
             )
         }
         editorRoute(tab, Leaf.DEBT_DETAIL) { id ->

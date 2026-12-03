@@ -117,7 +117,7 @@ internal class UnreadableScreenDatabase(kind: String) : AutoCloseable {
         ExportTrackingCsv(RoomCsvExportSource(db, fx), RfcCsvEncoder()),
         AndroidDocumentIo(ApplicationProvider.getApplicationContext()))
 
-    fun debts() = DebtsViewModel(ObserveDebts(RoomDebtRepository(db), ledger, fx, flowOf(date)), health, currencies,
+    fun debts() = DebtsViewModel(ObserveDebts(RoomDebtRepository(db), ledger, fx, RoomEntryRepository(db, db.entryDao()), flowOf(date)), health, currencies,
         formatter, TodaySource { Clock.fixed(date.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC) },
         Dispatchers.Default, errors)
 

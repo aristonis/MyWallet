@@ -28,10 +28,14 @@
     <string name="debts_overdue">Overdue</string>
     <string name="debts_settled">Settled</string>
     <string name="debts_hidden">No entries</string>
-    <string name="debts_empty">No debts on this side.</string>
+    <string name="debts_empty">No debts yet.</string>
     <string name="debts_negative">Below zero. Open the debt to review its entries.</string>
-    <string name="debts_missing_rate">Set the %1$s rate to see the total.</string>
     <string name="debts_manage_rates">Manage rates</string>
+    <string name="debts_net">Net</string>
+    <string name="debts_net_in_currency">Net in %1$s</string>
+    <string name="debts_not_included">Not included: %1$s (no rate)</string>
+    <string name="debts_add_i_owe">Add what I owe</string>
+    <string name="debts_add_owed_to_me">Add what is owed to me</string>
 
     <!-- Debt detail screen -->
     <string name="debt_detail_title">Debt details</string>
@@ -73,4 +77,15 @@
         <item quantity="one">%1$d income entry will stay.</item>
         <item quantity="other">%1$d income entries will stay.</item>
     </plurals>
+    <string name="debts_borrowed">Borrowed</string>
+    <string name="debts_paid_back">Paid back</string>
+    <string name="debts_written_off">Written off</string>
+    <string name="debts_i_still_owe">I still owe</string>
+    <string name="debts_lent">Lent</string>
+    <string name="debts_collected">Collected</string>
+    <string name="debts_still_owed_to_me">Still owed to me</string>
+    <string name="debts_history">History</string>
+    <string name="debts_history_expanded">Expanded</string>
+    <string name="debts_history_collapsed">Collapsed</string>
+    <string name="debts_history_interest">Interest: %1$s</string>
 </resources>

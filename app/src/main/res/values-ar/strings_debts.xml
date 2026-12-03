@@ -21,10 +21,14 @@
     <string name="debts_overdue">متأخرة</string>
     <string name="debts_settled">مسددة</string>
     <string name="debts_hidden">بلا معاملات</string>
-    <string name="debts_empty">لا توجد ديون في هذا الجانب.</string>
+    <string name="debts_empty">لا توجد ديون بعد.</string>
     <string name="debts_negative">القيمة أقل من الصفر. افتح الدين لمراجعة معاملاته.</string>
-    <string name="debts_missing_rate">حدّد سعر صرف %1$s لعرض الإجمالي.</string>
     <string name="debts_manage_rates">إدارة أسعار الصرف</string>
+    <string name="debts_net">الصافي</string>
+    <string name="debts_net_in_currency">الصافي بعملة %1$s</string>
+    <string name="debts_not_included">غير مشمول: %1$s (لا يوجد سعر صرف)</string>
+    <string name="debts_add_i_owe">إضافة دين عليّ</string>
+    <string name="debts_add_owed_to_me">إضافة دين لي</string>
     <string name="debt_detail_title">تفاصيل الدين</string>
     <string name="debt_counterparty">الطرف الآخر</string>
     <string name="debt_rename">إعادة التسمية</string>
@@ -71,4 +75,15 @@
         <item quantity="many">ستبقى %1$d معاملة دخل.</item>
         <item quantity="other">سيبقى %1$d من معاملات الدخل.</item>
     </plurals>
+    <string name="debts_borrowed">اقترضت</string>
+    <string name="debts_paid_back">سددت</string>
+    <string name="debts_written_off">شُطب</string>
+    <string name="debts_i_still_owe">المتبقي عليّ</string>
+    <string name="debts_lent">أقرضت</string>
+    <string name="debts_collected">استرددت</string>
+    <string name="debts_still_owed_to_me">المتبقي لي</string>
+    <string name="debts_history">السجل</string>
+    <string name="debts_history_expanded">مفتوح</string>
+    <string name="debts_history_collapsed">مغلق</string>
+    <string name="debts_history_interest">الفائدة: %1$s</string>
 </resources>

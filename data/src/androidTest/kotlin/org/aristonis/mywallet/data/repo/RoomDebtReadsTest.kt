@@ -63,6 +63,15 @@ class RoomDebtReadsTest {
         assertEquals(borrowed.copy(id = newId), result[1])
     }
 
+    @Test fun anyDebtHistoryReturnsEveryDebtEntryNewestFirstAndSkipsEntriesWithoutADebt() = runTest {
+        val first = debt("Ali")
+        val second = debt("Omar")
+        val older = entries.insert(opening(first.id, "12", day.minusDays(1)))
+        val newer = entries.insert(opening(second.id, "7"))
+        entries.insert(Transaction.Expense(accountId = 1, amount = Money.of("3", "USD"), categoryId = 1, date = day))
+        assertEquals(listOf(newer, older), entries.observeOnAnyDebt().first().map { it.id })
+    }
+
     @Test fun unreadableUnrelatedRowsAreNotReadByEitherDebtQuery() = runTest {
         val chosen = debt("Ali")
         val other = debt("Omar")

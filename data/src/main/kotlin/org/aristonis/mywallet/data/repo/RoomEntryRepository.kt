@@ -52,6 +52,12 @@ class RoomEntryRepository(
             dao.readOnDebt(debtId).toTransactions()
         }
 
+    /** One read of every entry on any debt, so the debts list does not open a flow per debt. */
+    override fun observeOnAnyDebt(): Flow<List<Transaction>> =
+        database.invalidationTracker.createFlow(*ENTRY_READ_TABLES).conflate().map {
+            dao.readOnAnyDebt().toTransactions()
+        }
+
     /**
      * Re-reads the range whenever entries, legs or debts change. This is what Room builds for an
      * observable query (conflated, so a burst of writes costs one read), around a read made of two

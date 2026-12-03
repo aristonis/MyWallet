@@ -1,6 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="debts_add_w2">إضافة دين</string>
     <string name="debts_active_w2">قائمة</string>
     <string name="debts_remaining_w2">المتبقي</string>
     <string name="debts_due_w2">الاستحقاق %1$s</string>

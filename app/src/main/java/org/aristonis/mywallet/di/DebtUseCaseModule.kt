@@ -21,18 +21,27 @@ import org.aristonis.mywallet.domain.usecase.SuggestCounterparties
 import org.aristonis.mywallet.domain.usecase.UpdateDebtDetails
 import org.aristonis.mywallet.domain.usecase.WriteOffDebt
 import org.aristonis.mywallet.ui.debt.TodaySource
+import java.text.Collator
+import java.util.Locale
 import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
 object DebtUseCaseModule {
+    /** People are ordered the way the device language sorts names, not by raw code points. */
+    private fun nameOrder(): Comparator<String> {
+        val collator = Collator.getInstance(Locale.getDefault())
+        return Comparator { first, second -> collator.compare(first, second) }
+    }
+
     @Provides @Singleton
     fun provideObserveDebts(
         debts: DebtRepository,
         ledger: LedgerQueries,
         fx: FxRepository,
+        entries: EntryRepository,
         today: TodaySource,
-    ): ObserveDebts = ObserveDebts(debts, ledger, fx, today.dates)
+    ): ObserveDebts = ObserveDebts(debts, ledger, fx, entries, today.dates, nameOrder())
 
     @Provides @Singleton
     fun provideObserveDebt(

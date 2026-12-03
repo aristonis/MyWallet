@@ -20,7 +20,6 @@ import org.aristonis.mywallet.domain.model.Debt
 import org.aristonis.mywallet.domain.model.DebtSide
 import org.aristonis.mywallet.domain.model.DebtState
 import org.aristonis.mywallet.domain.model.DebtSummary
-import org.aristonis.mywallet.domain.model.DebtTotals
 import org.aristonis.mywallet.domain.model.Money
 import org.aristonis.mywallet.ui.theme.MyWalletTheme
 import org.junit.Assert.assertEquals
@@ -33,16 +32,19 @@ import java.time.LocalDate
 class DebtsScreenTest {
     @get:Rule val compose = createComposeRule()
     private fun row(id: Long, name: String, amount: String = "10", state: DebtState = DebtState.OPEN,
-        dueDate: LocalDate? = null): DebtRow =
-        DebtRow(DebtSummary(Debt(id, name, DebtSide.I_OWE, "USD", dueDate), Money.of(amount, "USD"), state),
-            "$amount.00 USD")
+        dueDate: LocalDate? = null): DebtPersonCard {
+        val display = "$amount.00 USD"
+        return DebtPersonCard("$name$id", name,
+            listOf(DebtCurrencyLine("USD", DebtSideLine(id, display, null, state, dueDate, amount.startsWith("-")), null, null)),
+            DebtTotalsText(display, display, display))
+    }
 
     @Test fun addDebtActionIsVisibleFromTheDebtList() {
         var requestedSide: DebtSide? = null
         compose.setContent {
             MyWalletTheme(dynamicColor = false) {
                 DebtsContent(DebtsUiState(isLoading = false), onDone = {}, onOpenDebt = {},
-                    onManageRates = {}, onSelectSide = {}, onRetry = {}, onAddDebt = { requestedSide = it })
+                    onManageRates = {}, onRetry = {}, onAddDebt = { requestedSide = it })
             }
         }
 
@@ -56,7 +58,7 @@ class DebtsScreenTest {
         compose.setContent {
             MyWalletTheme(dynamicColor = false) {
                 DebtsContent(state, onDone = {}, onOpenDebt = {}, onManageRates = {},
-                    onSelectSide = { state = state.copy(selectedSide = it) }, onRetry = {},
+                    onRetry = {},
                     onAddDebt = { requestedSide = it })
             }
         }
@@ -65,16 +67,15 @@ class DebtsScreenTest {
         compose.onNode(hasText("Add debt") and hasClickAction()).performClick()
         compose.runOnIdle {
             assertEquals(DebtSide.OWED_TO_ME, requestedSide)
-            assertEquals(DebtSide.OWED_TO_ME, state.selectedSide)
         }
     }
 
     @Test fun rowShowsItsStoredDueDate() {
         compose.setContent {
             MyWalletTheme(dynamicColor = false) {
-                DebtsContent(DebtsUiState(open = listOf(row(1, "Ali", dueDate = LocalDate.of(2037, 4, 15))),
+                DebtsContent(DebtsUiState(active = listOf(row(1, "Ali", dueDate = LocalDate.of(2037, 4, 15))),
                     isLoading = false), onDone = {}, onOpenDebt = {}, onManageRates = {},
-                    onSelectSide = {}, onRetry = {}, onAddDebt = {})
+                    onRetry = {}, onAddDebt = {})
             }
         }
 
@@ -86,9 +87,9 @@ class DebtsScreenTest {
         var opened: Long? = null
         compose.setContent {
             MyWalletTheme(dynamicColor = false) {
-                DebtsContent(DebtsUiState(open = listOf(row(1, "Ali", state = DebtState.OVERDUE)),
+                DebtsContent(DebtsUiState(active = listOf(row(1, "Ali", state = DebtState.OVERDUE)),
                     settled = listOf(row(2, "Sara", "0", DebtState.SETTLED)), isLoading = false),
-                    onDone = {}, onOpenDebt = { opened = it }, onManageRates = {}, onSelectSide = {},
+                    onDone = {}, onOpenDebt = { opened = it }, onManageRates = {},
                     onRetry = {}, onAddDebt = {})
             }
         }
@@ -105,8 +106,8 @@ class DebtsScreenTest {
         var managed = false
         compose.setContent {
             MyWalletTheme(dynamicColor = false) {
-                DebtsContent(DebtsUiState(open = listOf(row(1, "Ali")), totals = DebtTotals.MissingRate("EUR"), isLoading = false),
-                    onDone = {}, onOpenDebt = {}, onManageRates = { managed = true }, onSelectSide = {},
+                DebtsContent(DebtsUiState(active = listOf(row(1, "Ali")), totals = DebtTotalsText("0.00 USD", "0.00 USD", "0.00 USD", listOf("EUR")), isLoading = false),
+                    onDone = {}, onOpenDebt = {}, onManageRates = { managed = true },
                     onRetry = {}, onAddDebt = {})
             }
         }
@@ -124,7 +125,7 @@ class DebtsScreenTest {
         compose.setContent {
             MyWalletTheme(dynamicColor = false) {
                 DebtsContent(state, onDone = {}, onOpenDebt = {}, onManageRates = {},
-                    onSelectSide = { selected = it }, onRetry = { retried = true }, onAddDebt = {})
+                    onRetry = { retried = true }, onAddDebt = {})
             }
         }
         compose.onNode(hasText("Owed to me") and hasClickAction()).performClick()
@@ -147,8 +148,8 @@ class DebtsScreenTest {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl,
                 LocalDensity provides Density(density.density, 2f)) {
                 MyWalletTheme(darkTheme = true, dynamicColor = false) {
-                    DebtsContent(DebtsUiState(open = rows, isLoading = false), onDone = {}, onOpenDebt = { opened = it },
-                        onManageRates = {}, onSelectSide = {}, onRetry = {}, onAddDebt = {})
+                    DebtsContent(DebtsUiState(active = rows, isLoading = false), onDone = {}, onOpenDebt = { opened = it },
+                        onManageRates = {}, onRetry = {}, onAddDebt = {})
                 }
             }
         }

@@ -78,6 +78,7 @@ private const val ENTRY_ROWS_SQL =
 
 /** The debt index finds matching entry ids before any headers or sibling legs are read. */
 private const val DEBT_ENTRY_IDS_SQL = "SELECT entryId FROM entry_legs WHERE debtId = :debtId"
+private const val ANY_DEBT_ENTRY_IDS_SQL = "SELECT entryId FROM entry_legs WHERE debtId IS NOT NULL"
 
 /** Optional terms leave the date index in charge of the ordered keyset walk. */
 private const val FILTER_TERMS_SQL =
@@ -140,6 +141,34 @@ interface EntryDao {
             "(SELECT DISTINCT entryId FROM entry_legs WHERE debtId = :debtId) ORDER BY entryId, position",
     )
     suspend fun deductionLinesOnDebt(debtId: Long): List<IncomeDeductionLineEntity>
+
+    @Query("SELECT id, kind, date, note, pairRate FROM entries WHERE id IN ($ANY_DEBT_ENTRY_IDS_SQL) ORDER BY date DESC, id DESC")
+    suspend fun headersOnAnyDebt(): List<EntryEntity>
+
+    @Query(
+        "SELECT l.entryId AS entryId, l.id AS legId, l.role AS role, l.position AS position, " +
+            "l.accountId AS accountId, l.debtId AS debtId, l.categoryId AS categoryId, " +
+            "l.subCategoryId AS subCategoryId, l.amount AS amount, l.currencyCode AS currencyCode, " +
+            "l.rateToBase AS rateToBase, d.side AS debtSide " +
+            "FROM entries AS e CROSS JOIN entry_legs AS l ON l.entryId = e.id " +
+            "LEFT JOIN debts AS d ON d.id = l.debtId " +
+            "WHERE e.id IN ($ANY_DEBT_ENTRY_IDS_SQL) ORDER BY e.date DESC, e.id DESC, l.position, l.id",
+    )
+    suspend fun legsOnAnyDebt(): List<LegRow>
+
+    @Query(
+        "SELECT * FROM income_deduction_lines WHERE entryId IN ($ANY_DEBT_ENTRY_IDS_SQL) ORDER BY entryId, position",
+    )
+    suspend fun deductionLinesOnAnyDebt(): List<IncomeDeductionLineEntity>
+
+    /** The same snapshot read as [readOnDebt], for every entry that touches any debt. */
+    @Transaction
+    suspend fun readOnAnyDebt(): EntryRangeRows =
+        EntryRangeRows(
+            headers = headersOnAnyDebt(),
+            legs = legsOnAnyDebt(),
+            deductionLines = deductionLinesOnAnyDebt(),
+        )
 
     /** Headers and complete legs share a snapshot even when an entry changes debt while reading. */
     @Transaction

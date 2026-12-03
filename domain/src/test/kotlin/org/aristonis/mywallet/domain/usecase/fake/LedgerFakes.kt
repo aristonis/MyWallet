@@ -55,6 +55,10 @@ class FakeEntryRepository(initial: List<Transaction> = emptyList()) : EntryRepos
             .sortedWith(NEWEST_FIRST).map(::read)
     }
 
+    override fun observeOnAnyDebt(): Flow<List<Transaction>> = store.map { rows ->
+        rows.filter { row -> row.legs.any { it.target is LegTarget.Debt } }.sortedWith(NEWEST_FIRST).map(::read)
+    }
+
     override suspend fun entryIdsOnDebt(debtId: Long, excludingKinds: Set<String>): List<Long> =
         store.value.filter { row ->
             row.header.kind !in excludingKinds && row.legs.any { (it.target as? LegTarget.Debt)?.id == debtId }

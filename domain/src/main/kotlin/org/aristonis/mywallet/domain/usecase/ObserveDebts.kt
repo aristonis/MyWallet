@@ -10,10 +10,12 @@ import org.aristonis.mywallet.domain.model.DebtsSnapshot
 import org.aristonis.mywallet.domain.model.FxSnapshot
 import org.aristonis.mywallet.domain.model.Money
 import org.aristonis.mywallet.domain.port.DebtRepository
+import org.aristonis.mywallet.domain.port.EntryRepository
 import org.aristonis.mywallet.domain.port.FxRepository
 import org.aristonis.mywallet.domain.port.LedgerQueries
 import org.aristonis.mywallet.domain.service.CurrencyConverter
 import org.aristonis.mywallet.domain.service.DebtBalance
+import org.aristonis.mywallet.domain.service.DebtGrouping
 import org.aristonis.mywallet.domain.service.DebtRemaining
 import org.aristonis.mywallet.domain.service.observeToday
 import java.time.LocalDate
@@ -26,15 +28,17 @@ class ObserveDebts(
     private val debts: DebtRepository,
     private val ledger: LedgerQueries,
     private val fx: FxRepository,
+    private val entries: EntryRepository,
     private val today: Flow<LocalDate> = observeToday(),
+    private val nameOrder: Comparator<String> = String.CASE_INSENSITIVE_ORDER,
 ) {
     operator fun invoke(): Flow<DebtsSnapshot> =
-        combine(debts.observeAll(), ledger.observeDebtLegs(), fx.observeFx(), today) { rows, legs, snapshot, date ->
+        combine(debts.observeAll(), ledger.observeDebtLegs(), fx.observeFx(), entries.observeOnAnyDebt(), today) { rows, legs, snapshot, history, date ->
             val balances = DebtRemaining.byDebt(legs)
             val summaries = rows.map { debt ->
                 DebtSummary.of(debt, balances[debt.id]?.remaining ?: Money.zero(debt.currencyCode), debt.id in balances, date)
             }.filter { it.state != DebtState.HIDDEN }
-            DebtsSnapshot(summaries, totals(balances.values.toList(), snapshot))
+            DebtsSnapshot(summaries, totals(balances.values.toList(), snapshot), DebtGrouping.group(summaries, snapshot, nameOrder, history))
         }
 
     /** Uses the same per-debt conversion and rounding as Home's debt contribution. */

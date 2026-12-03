@@ -114,7 +114,7 @@ class ListReportBrandLoadingTest {
 
     @Test fun debts_initialLoadingFillsBody_andCompletionRemovesItImmediately() {
         val state = mutableStateOf(DebtsUiState())
-        show { DebtsContent(state.value, {}, {}, {}, {}, {}, {}) }
+        show { DebtsContent(state.value, {}, {}, {}, {}, {}) }
         assertBoundedBodyLoader()
         compose.runOnIdle { state.value = DebtsUiState(isLoading = false) }
         compose.onNode(loading).assertDoesNotExist()
