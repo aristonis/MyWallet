@@ -3,6 +3,8 @@ package org.aristonis.mywallet.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -10,7 +12,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -20,6 +21,8 @@ import org.aristonis.mywallet.domain.error.WalletException
 import org.aristonis.mywallet.ui.account.EditAccountScreen
 import org.aristonis.mywallet.ui.account.ManageAccountsContent
 import org.aristonis.mywallet.ui.category.ManageCategoriesContent
+import org.aristonis.mywallet.ui.debt.DebtPersonContent
+import org.aristonis.mywallet.ui.debt.DebtPersonViewModel
 import org.aristonis.mywallet.ui.debt.DebtsContent
 import org.aristonis.mywallet.ui.debt.DebtsTestTags
 import org.aristonis.mywallet.ui.debt.DebtsViewModel
@@ -110,26 +113,40 @@ class UnreadableRowScreensTest {
         val room = UnreadableScreenDatabase(kind).also { database = it }
         room.putUnreadableEntryOnADebt()
         lateinit var vm: DebtsViewModel
+        lateinit var person: DebtPersonViewModel
         compose.runOnIdle {
             vm = room.debts()
+            person = room.debtPerson()
             store.put("screen", vm)
+            store.put("person", person)
         }
+        var isPersonOpen by mutableStateOf(false)
         compose.setContent {
             MyWalletTheme(dynamicColor = false) {
                 val state by vm.state.collectAsState()
-                DebtsContent(state, {}, {}, {}, vm::retry, {})
+                val personState by person.state.collectAsState()
+                if (isPersonOpen) {
+                    DebtPersonContent(personState, {}, {}, { _, _ -> }, {}, person::retry, {})
+                } else {
+                    DebtsContent(state, {}, {}, {}, vm::retry, {})
+                }
             }
         }
         compose.waitUntil(TIMEOUT_MS) { !vm.state.value.isLoading }
         compose.onNodeWithText("Ali", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Omar", substring = true).assertIsDisplayed()
-        compose.onNodeWithTag(DebtsTestTags.historyUnavailable("ali")).assertIsDisplayed()
-        compose.onNodeWithText(text(R.string.debts_history_unavailable)).assertIsDisplayed()
         compose.onNodeWithTag(DebtsTestTags.UNCHECKED_BALANCE).assertIsDisplayed()
-        compose.onNodeWithTag(DebtsTestTags.historyToggle("omar")).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag(DebtsTestTags.historyUnavailable("omar")).assertDoesNotExist()
         compose.onNodeWithText(text(R.string.action_retry)).assertDoesNotExist()
         assertTrue(room.reported.any { it is WalletException.UnreadableRow && it.id == 7L && it.kind == kind })
+
+        // The person page keeps the balances and names the missing history only for the person it touches.
+        compose.runOnIdle { person.load("ali"); isPersonOpen = true }
+        compose.waitUntil(TIMEOUT_MS) { person.state.value.person?.key == "ali" }
+        compose.onNodeWithTag(DebtsTestTags.HISTORY_UNAVAILABLE).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.debts_history_unavailable)).assertIsDisplayed()
+        compose.runOnIdle { person.load("omar") }
+        compose.waitUntil(TIMEOUT_MS) { person.state.value.person?.key == "omar" }
+        compose.onNodeWithTag(DebtsTestTags.HISTORY_UNAVAILABLE).assertDoesNotExist()
     }
 
     private fun deleteUnusedAccount(room: UnreadableScreenDatabase) {

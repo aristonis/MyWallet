@@ -31,6 +31,7 @@ import org.aristonis.mywallet.ui.account.ManageAccountsScreen
 import org.aristonis.mywallet.ui.category.ManageCategoriesScreen
 import org.aristonis.mywallet.ui.currency.ChangeBaseCurrencyScreen
 import org.aristonis.mywallet.ui.debt.DebtDetailScreen
+import org.aristonis.mywallet.ui.debt.DebtPersonScreen
 import org.aristonis.mywallet.ui.debt.DebtsScreen
 import org.aristonis.mywallet.ui.debt.RecordRepaymentScreen
 import org.aristonis.mywallet.ui.home.HomeScreen
@@ -168,11 +169,12 @@ internal fun NavGraphBuilder.editorRoute(
     ) { entry -> content(entry.requireId()) }
 }
 
-/** Optional starting points of the add form: a debt side, an account, and the Pay card transfer. */
+/** Optional starting points of the add form: a debt side and person, an account, and the Pay card transfer. */
 private fun addTransactionArguments() = listOf(
     navArgument(ARG_DEBT_SIDE) { type = NavType.StringType; defaultValue = "" },
     navArgument(ARG_ACCOUNT_ID) { type = NavType.LongType; defaultValue = NO_ACCOUNT_ID },
     navArgument(ARG_PAY_CARD) { type = NavType.BoolType; defaultValue = false },
+    navArgument(ARG_DEBT_COUNTERPARTY) { type = NavType.StringType; defaultValue = "" },
 )
 
 /** The account page and everything it opens, so a tab that lists accounts can open it. */
@@ -246,9 +248,23 @@ private fun NavGraphBuilder.homeGraph(nav: NavHostController) {
         composable(tab.child(Leaf.DEBTS)) {
             DebtsScreen(
                 onDone = { nav.popBackStack() },
-                onOpenDebt = { id -> nav.navigate(tab.child(Leaf.DEBT_DETAIL, id)) },
+                onOpenPerson = { key -> nav.navigate(tab.personRoute(key)) },
                 onManageRates = { nav.navigate(tab.child(Leaf.RATES)) },
                 onAddDebt = { side -> nav.navigate(tab.addDebtRoute(side)) },
+            )
+        }
+        composable(
+            route = tab.personPattern(),
+            arguments = listOf(navArgument(ARG_PERSON_KEY) { type = NavType.StringType }),
+        ) { entry ->
+            DebtPersonScreen(
+                personKey = checkNotNull(entry.arguments?.getString(ARG_PERSON_KEY)) {
+                    "person route reached with no $ARG_PERSON_KEY argument"
+                },
+                onDone = { nav.popBackStack() },
+                onOpenDebt = { id -> nav.navigate(tab.child(Leaf.DEBT_DETAIL, id)) },
+                onAddDebt = { side, name -> nav.navigate(tab.addDebtRoute(side, name)) },
+                onRecordRepayment = { debtId -> nav.navigate(tab.repaymentRoute(debtId)) },
                 onEditEntry = { entryId -> nav.navigate(tab.child(Leaf.EDIT_TRANSACTION, entryId)) },
                 onEditRepayment = { debtId, repaymentId -> nav.navigate(tab.repaymentRoute(debtId, repaymentId)) },
             )

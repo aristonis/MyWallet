@@ -18,6 +18,7 @@ class WalletRoutesDetailTest {
         assertTrue(pattern.contains("$ARG_DEBT_SIDE={$ARG_DEBT_SIDE}"))
         assertTrue(pattern.contains("$ARG_ACCOUNT_ID={$ARG_ACCOUNT_ID}"))
         assertTrue(pattern.contains("$ARG_PAY_CARD={$ARG_PAY_CARD}"))
+        assertTrue(pattern.contains("$ARG_DEBT_COUNTERPARTY={$ARG_DEBT_COUNTERPARTY}"))
     }
 
     @Test

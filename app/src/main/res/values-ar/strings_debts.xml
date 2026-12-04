@@ -25,7 +25,6 @@
     <string name="debts_negative">القيمة أقل من الصفر. افتح الدين لمراجعة معاملاته.</string>
     <string name="debts_manage_rates">إدارة أسعار الصرف</string>
     <string name="debts_net">الصافي</string>
-    <string name="debts_net_in_currency">الصافي بعملة %1$s</string>
     <string name="debts_not_included">غير مشمول: %1$s (لا يوجد سعر صرف)</string>
     <string name="debts_add_i_owe">إضافة دين عليّ</string>
     <string name="debts_add_owed_to_me">إضافة دين لي</string>
@@ -75,10 +74,18 @@
         <item quantity="many">ستبقى %1$d معاملة دخل.</item>
         <item quantity="other">سيبقى %1$d من معاملات الدخل.</item>
     </plurals>
-    <string name="debts_history">السجل</string>
-    <string name="debts_history_expanded">مفتوح</string>
-    <string name="debts_history_collapsed">مغلق</string>
     <string name="debts_history_interest">الفائدة: %1$s</string>
     <string name="debts_unchecked_balance">يشمل رصيداً تعذّر التحقق منه</string>
     <string name="debts_history_unavailable">السجل غير متاح</string>
+    <string name="debts_people">الأشخاص</string>
+    <string name="debts_net_with">الصافي مع %1$s</string>
+    <string name="debts_by_currency">حسب العملة</string>
+    <string name="debts_all_entries">كل القيود · %1$d</string>
+    <string name="debts_line_label">%1$s · %2$s</string>
+    <string name="debts_owes_you">لك</string>
+    <string name="debts_you_owe">عليك</string>
+    <string name="debts_action_lend">إقراض</string>
+    <string name="debts_action_borrow">اقتراض</string>
+    <string name="debts_action_repayment">سداد</string>
+    <string name="debts_choose_debt">أي دين؟</string>
 </resources>

@@ -33,6 +33,7 @@ import org.aristonis.mywallet.domain.usecase.SuggestCounterparties
 import org.aristonis.mywallet.ui.message.UiMessage
 import org.aristonis.mywallet.ui.message.toUiMessage
 import org.aristonis.mywallet.ui.navigation.ARG_ACCOUNT_ID
+import org.aristonis.mywallet.ui.navigation.ARG_DEBT_COUNTERPARTY
 import org.aristonis.mywallet.ui.navigation.ARG_DEBT_SIDE
 import org.aristonis.mywallet.ui.navigation.ARG_PAY_CARD
 import org.aristonis.mywallet.ui.navigation.NO_ACCOUNT_ID
@@ -79,6 +80,9 @@ class AddTransactionViewModel @Inject constructor(
     private val initialDebtSide = savedStateHandle.get<String>(ARG_DEBT_SIDE)
         ?.takeIf { it.isNotEmpty() }?.let { DebtSide.valueOf(it) }
 
+    /** The person a debt is being added for, from their page; blank when the user types the name. */
+    private val initialCounterparty = savedStateHandle.get<String>(ARG_DEBT_COUNTERPARTY).orEmpty()
+
     /** The account the form was opened for, from an account's page or Pay card; null when none was passed. */
     private val requestedAccountId = savedStateHandle.get<Long>(ARG_ACCOUNT_ID)?.takeIf { it != NO_ACCOUNT_ID }
 
@@ -94,8 +98,10 @@ class AddTransactionViewModel @Inject constructor(
     private val _state = MutableStateFlow(
         AddTransactionUiState(date = today.today()).let { initial ->
             when (initialDebtSide) {
-                DebtSide.I_OWE -> initial.copy(type = TransactionType.BORROW, debtSide = initialDebtSide)
-                DebtSide.OWED_TO_ME -> initial.copy(type = TransactionType.LEND, debtSide = initialDebtSide)
+                DebtSide.I_OWE -> initial.copy(type = TransactionType.BORROW, debtSide = initialDebtSide,
+                    counterparty = initialCounterparty)
+                DebtSide.OWED_TO_ME -> initial.copy(type = TransactionType.LEND, debtSide = initialDebtSide,
+                    counterparty = initialCounterparty)
                 null -> if (isPayCard) initial.copy(type = TransactionType.TRANSFER) else initial
             }
         },

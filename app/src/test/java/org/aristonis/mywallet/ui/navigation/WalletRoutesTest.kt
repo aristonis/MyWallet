@@ -18,13 +18,36 @@ class WalletRoutesTest {
         val pattern = tab.addTransactionPattern()
 
         assertEquals(
-            "home/addTransaction?$ARG_DEBT_SIDE={$ARG_DEBT_SIDE}&$ARG_ACCOUNT_ID={$ARG_ACCOUNT_ID}&$ARG_PAY_CARD={$ARG_PAY_CARD}",
+            "home/addTransaction?$ARG_DEBT_SIDE={$ARG_DEBT_SIDE}&$ARG_ACCOUNT_ID={$ARG_ACCOUNT_ID}&$ARG_PAY_CARD={$ARG_PAY_CARD}&$ARG_DEBT_COUNTERPARTY={$ARG_DEBT_COUNTERPARTY}",
             pattern,
         )
         assertEquals("home/addTransaction?debtSide=I_OWE", tab.addDebtRoute(DebtSide.I_OWE))
         assertEquals("home/addTransaction?debtSide=OWED_TO_ME", tab.addDebtRoute(DebtSide.OWED_TO_ME))
         assertEquals("home/addTransaction", tab.child(Leaf.ADD_TRANSACTION))
         assertTrue(!showsNavigationBar(tab.addDebtRoute(DebtSide.I_OWE)))
+    }
+
+    @Test
+    fun `a debt add route for a person carries their name percent-encoded`() {
+        val tab = WalletTab.HOME
+
+        assertEquals("home/addTransaction?debtSide=OWED_TO_ME&counterparty=Ali%20Bin%20Omar",
+            tab.addDebtRoute(DebtSide.OWED_TO_ME, "Ali Bin Omar"))
+        assertEquals("home/addTransaction?debtSide=I_OWE&counterparty=A%2FB%3F%26%3D%23%25",
+            tab.addDebtRoute(DebtSide.I_OWE, "A/B?&=#%"))
+    }
+
+    @Test
+    fun `a person route carries the encoded name key and hides the navigation bar`() {
+        val tab = WalletTab.HOME
+
+        assertEquals("home/debtPerson/{$ARG_PERSON_KEY}", tab.personPattern())
+        assertEquals("home/debtPerson/ali", tab.personRoute("ali"))
+        assertEquals("home/debtPerson/ali%20bin%2Fomar", tab.personRoute("ali bin/omar"))
+        assertEquals("home/debtPerson/%D8%B9%D9%84%D9%8A", tab.personRoute("\u0639\u0644\u064a"))
+        assertTrue(Leaf.DEBT_PERSON in Leaf.withPersonKey)
+        assertEquals(tab, tabOf(tab.personRoute("ali")))
+        assertTrue(!showsNavigationBar(tab.personRoute("ali")))
     }
 
     @Test
@@ -66,7 +89,8 @@ class WalletRoutesTest {
         val all = WalletTab.entries.flatMap { tab ->
             listOf(tab.route, tab.rootRoute) +
                 Leaf.all.map { tab.child(it) } +
-                Leaf.withId.map { tab.childPattern(it) }
+                Leaf.withId.map { tab.childPattern(it) } +
+                tab.personPattern()
         }
 
         assertEquals(all.size, all.toSet().size)

@@ -19,44 +19,30 @@ private val previewDay = LocalDate.of(2026, 10, 13)
 private val previewDebt = Debt(1, "Alex", DebtSide.I_OWE, "USD", previewDay.minusDays(1))
 private val previewSummary = DebtSummary(previewDebt, Money.of("350", "USD"), DebtState.OVERDUE)
 
-private fun previewFigure(amount: String, hint: String? = null) = DebtFigure(amount, hint)
-
 private val previewRepayment = Transaction.Repayment(
     id = 5, side = DebtSide.I_OWE, accountId = 1, debtId = 1, accountAmount = Money.of("55", "USD"),
     principal = Money.of("50", "USD"), interest = Money.of("5", "USD"), date = previewDay.minusDays(2),
 )
 
 private val previewHistory = listOf(
-    DebtHistoryItem(previewRepayment, 1, TransactionRowType.REPAYMENT_PAID, previewRepayment.date,
-        "50.00 USD", null, "5.00 USD"),
+    DebtHistoryItem(previewRepayment, 1, TransactionRowType.REPAYMENT_PAID, previewRepayment.date, "+50.00 USD", "5.00 USD"),
     DebtHistoryItem(Transaction.WriteOff(4, DebtSide.OWED_TO_ME, 3, Money.of("20", "USD"), 1, date = previewDay.minusDays(5)),
-        3, TransactionRowType.WRITE_OFF_LOSS, previewDay.minusDays(5), "20.00 USD", null, null),
+        3, TransactionRowType.WRITE_OFF_LOSS, previewDay.minusDays(5), "-20.00 USD", null),
     DebtHistoryItem(Transaction.OwedBefore(2, 2, DebtSide.I_OWE, Money.of("750000", "SYP"), previewDay.minusDays(30)),
-        2, TransactionRowType.OWED_BEFORE, previewDay.minusDays(30), "750,000.00 SYP", "\u2248 57.69 USD", null),
-    DebtHistoryItem(Transaction.OwedBefore(1, 1, DebtSide.I_OWE, Money.of("100", "USD"), previewDay.minusDays(40)),
-        1, TransactionRowType.OWED_BEFORE, previewDay.minusDays(40), "100.00 USD", null, null),
+        2, TransactionRowType.OWED_BEFORE, previewDay.minusDays(30), "-750,000.00 SYP", null),
 )
 
-// A person in two currencies with both sides, a repayment and a write-off.
-private val previewPerson = DebtPersonCard(
-    key = "alex",
-    name = "Alex",
-    lines = listOf(
-        DebtCurrencyLine("SYP",
-            iOwe = DebtSideLine(2, "500,000.00 SYP", "\u2248 38.46 USD", DebtState.OVERDUE,
-                overview = DebtOverviewText(previewFigure("750,000.00 SYP", "\u2248 57.69 USD"),
-                    previewFigure("250,000.00 SYP", "\u2248 19.23 USD"), null)),
-            owedToMe = null, netDisplay = null),
-        DebtCurrencyLine("USD",
-            iOwe = DebtSideLine(1, "50.00 USD", null, DebtState.OPEN,
-                overview = DebtOverviewText(previewFigure("100.00 USD"), previewFigure("50.00 USD"), null)),
-            owedToMe = DebtSideLine(3, "100.00 USD", null, DebtState.OPEN,
-                overview = DebtOverviewText(previewFigure("150.00 USD"), previewFigure("30.00 USD"),
-                    previewFigure("20.00 USD"))),
-            netDisplay = "+50.00 USD"),
-    ),
-    totals = DebtTotalsText("100.00 USD", "88.46 USD", "+11.54 USD"),
-    history = previewHistory,
+private fun previewNet(text: String, tone: DebtTone) = PersonNet(listOf(DebtSignedText(text, tone)))
+
+private val previewLines = listOf(
+    DebtLineRow(2, "SYP", DebtSide.I_OWE, DebtSignedText("-500,000.00 SYP", DebtTone.NEGATIVE), "\u2248 38.46 USD",
+        DebtState.OVERDUE),
+    DebtLineRow(3, "USD", DebtSide.OWED_TO_ME, DebtSignedText("+100.00 USD", DebtTone.POSITIVE), null, DebtState.OPEN),
+)
+
+private val previewPerson = DebtPersonDetail(
+    key = "alex", name = "Alex", net = previewNet("+61.54 USD", DebtTone.POSITIVE), lines = previewLines,
+    entries = previewHistory, repayment = RepaymentAction.Choose(previewLines),
 )
 
 @Preview(name = "Debts light", showBackground = true, widthDp = 360)
@@ -64,20 +50,27 @@ private val previewPerson = DebtPersonCard(
     uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
 @Preview(name = "Debts large text", showBackground = true, widthDp = 360, fontScale = 2f)
 @Composable
-private fun DebtsW2Preview() = DebtsPreview(previewPerson)
-
-@Preview(name = "Debts history open", showBackground = true, widthDp = 360)
-@Preview(name = "Debts history open large text", showBackground = true, widthDp = 360, fontScale = 2f)
-@Composable
-private fun DebtsHistoryOpenPreview() = DebtsPreview(previewPerson.copy(isHistoryExpanded = true))
-
-@Composable
-private fun DebtsPreview(person: DebtPersonCard) {
+private fun DebtsW2Preview() {
     MyWalletTheme(dynamicColor = false) {
         DebtsContent(DebtsUiState(
             totals = DebtTotalsText("100.00 USD", "88.46 USD", "+11.54 USD", listOf("EUR")),
-            active = listOf(person), isLoading = false),
-            onDone = {}, onOpenDebt = {}, onManageRates = {}, onRetry = {}, onAddDebt = {})
+            active = listOf(DebtPersonRow("alex", "Alex", previewNet("+61.54 USD", DebtTone.POSITIVE)),
+                DebtPersonRow("sami", "Sami", PersonNet(listOf(DebtSignedText("-50.00 EUR", DebtTone.NEGATIVE))))),
+            settled = listOf(DebtPersonRow("omar", "Omar", previewNet("0.00 USD", DebtTone.NEUTRAL))),
+            isLoading = false),
+            onDone = {}, onOpenPerson = {}, onManageRates = {}, onRetry = {}, onAddDebt = {})
+    }
+}
+
+@Preview(name = "Debt person light", showBackground = true, widthDp = 360)
+@Preview(name = "Debt person dark", showBackground = true, widthDp = 360,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Debt person large text", showBackground = true, widthDp = 360, fontScale = 2f)
+@Composable
+private fun DebtPersonPreview() {
+    MyWalletTheme(dynamicColor = false) {
+        DebtPersonContent(DebtPersonUiState(person = previewPerson, isLoading = false),
+            onDone = {}, onOpenDebt = {}, onAddDebt = { _, _ -> }, onRecordRepayment = {}, onRetry = {}, onOpenEntry = {})
     }
 }
 

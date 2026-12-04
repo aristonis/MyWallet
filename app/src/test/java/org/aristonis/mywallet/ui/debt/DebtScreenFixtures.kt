@@ -136,6 +136,8 @@ internal class DebtScreenRig(
     }
     fun list() = DebtsViewModel(ObserveDebts(debtPort, ledger, fx, entryPort, today.dates),
         currencies, MoneyFormatter(Locale.US), today, work, errors)
+    fun person() = DebtPersonViewModel(ObserveDebts(debtPort, ledger, fx, entryPort, today.dates),
+        currencies, MoneyFormatter(Locale.US), today, work, errors)
     private val categories = FakeCategoryRepository(initialCategories)
     private val accounts = FakeAccountRepository(initialAccounts)
     private val rates = FakeRateRepository()

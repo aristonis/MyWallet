@@ -47,6 +47,7 @@ import org.aristonis.mywallet.domain.usecase.UpdateAccount
 import org.aristonis.mywallet.ui.account.EditAccountViewModel
 import org.aristonis.mywallet.ui.account.ManageAccountsViewModel
 import org.aristonis.mywallet.ui.category.ManageCategoriesViewModel
+import org.aristonis.mywallet.ui.debt.DebtPersonViewModel
 import org.aristonis.mywallet.ui.debt.DebtsViewModel
 import org.aristonis.mywallet.ui.debt.TodaySource
 import org.aristonis.mywallet.ui.home.HomeViewModel
@@ -131,6 +132,10 @@ internal class UnreadableScreenDatabase(kind: String) : AutoCloseable {
 
     fun debts() = DebtsViewModel(ObserveDebts(RoomDebtRepository(db), ledger, fx, RoomEntryRepository(db, db.entryDao()), flowOf(date)), currencies,
         formatter, TodaySource { Clock.fixed(date.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC) },
+        Dispatchers.Default, errors)
+
+    fun debtPerson() = DebtPersonViewModel(ObserveDebts(RoomDebtRepository(db), ledger, fx, RoomEntryRepository(db, db.entryDao()), flowOf(date)),
+        currencies, formatter, TodaySource { Clock.fixed(date.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC) },
         Dispatchers.Default, errors)
 
     fun categories() = ManageCategoriesViewModel(categories, ObserveCategoryUsage(ledger), health,

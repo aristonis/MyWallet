@@ -1,61 +1,27 @@
 package org.aristonis.mywallet.ui.debt
 
+import org.aristonis.mywallet.domain.model.DebtSide
 import org.aristonis.mywallet.domain.model.DebtState
 import org.aristonis.mywallet.domain.model.Transaction
-import org.aristonis.mywallet.ui.transaction.TransactionRowType
 import org.aristonis.mywallet.ui.message.UiMessage
+import org.aristonis.mywallet.ui.transaction.TransactionRowType
 import java.time.LocalDate
 
-/** One figure in its own currency, with its main-currency view when there is one. */
-data class DebtFigure(val amount: String, val inMainCurrencyHint: String?)
+/** How an amount is coloured: money coming to the user, money going out, or nothing owed either way. */
+enum class DebtTone { POSITIVE, NEGATIVE, NEUTRAL }
+
+/** One signed amount with the tone its sign calls for. */
+data class DebtSignedText(val text: String, val tone: DebtTone)
 
 /**
- * What happened on one debt. A write-off is null when nothing was written off, so the screen only
- * names it when it matters.
+ * What a person comes to. Normally one amount in the main currency; when a currency has no rate it
+ * is the net in each currency instead, so the figure never mixes currencies or hides one.
  */
-data class DebtOverviewText(
-    val original: DebtFigure,
-    val paidBack: DebtFigure,
-    val writtenOff: DebtFigure?,
-)
+data class PersonNet(val parts: List<DebtSignedText>) {
+    val text: String get() = parts.joinToString(NET_SEPARATOR) { it.text }
+}
 
-/**
- * One side of one currency of one person. The amount is in the debt's own currency and is the
- * record; [inMainCurrencyHint] is only a view and is null for the main currency, a missing rate or
- * a balance that is not positive.
- */
-data class DebtSideLine(
-    val debtId: Long,
-    val amountDisplay: String,
-    val inMainCurrencyHint: String?,
-    val state: DebtState,
-    val dueDate: LocalDate? = null,
-    val isBelowZero: Boolean = false,
-    /** Null when the saved history does not add up to the balance, so the screen shows only the balance. */
-    val overview: DebtOverviewText? = null,
-)
-
-/**
- * One entry of a person's history. [amountDisplay] is the change on the debt, principal only, in the
- * debt's own currency; [interestDisplay] is a repayment's interest, kept apart from it.
- */
-data class DebtHistoryItem(
-    val entry: Transaction,
-    val debtId: Long,
-    val kind: TransactionRowType,
-    val date: LocalDate,
-    val amountDisplay: String,
-    val inMainCurrencyHint: String?,
-    val interestDisplay: String?,
-)
-
-/** One currency of a person with both sides; [netDisplay] is set only when both sides exist. */
-data class DebtCurrencyLine(
-    val currencyCode: String,
-    val iOwe: DebtSideLine?,
-    val owedToMe: DebtSideLine?,
-    val netDisplay: String?,
-)
+internal const val NET_SEPARATOR = " · "
 
 /** Totals in the main currency; [missingCurrencies] were left out because they have no rate. */
 data class DebtTotalsText(
@@ -67,33 +33,81 @@ data class DebtTotalsText(
     val includesUncheckedBalance: Boolean = false,
 )
 
-/** One person; [key] is the stable name key the list uses to keep rows in place. */
-data class DebtPersonCard(
+/** One row of the people list; [key] is the stable name key that keeps rows in place and opens the person. */
+data class DebtPersonRow(
     val key: String,
     val name: String,
-    val lines: List<DebtCurrencyLine>,
-    val totals: DebtTotalsText,
-    /** Filled only while the history is open; a closed card carries just [historyCount] for its header. */
-    val history: List<DebtHistoryItem> = emptyList(),
-    val historyCount: Int = history.size,
-    val isHistoryExpanded: Boolean = false,
-    /** An entry on one of this person's debts could not be read; balances are right, the rest is withheld. */
-    val isHistoryUnavailable: Boolean = false,
-) {
-    /** A single plain line already says everything; totals only help when there is something to add up. */
-    val showsTotals: Boolean
-        get() = lines.size > 1 || lines.any { it.iOwe != null && it.owedToMe != null } ||
-            totals.missingCurrencies.isNotEmpty()
-}
+    val net: PersonNet,
+)
 
 /** What the debts screen shows: screen totals, people with open balances, settled people and the read state. */
 data class DebtsUiState(
     val totals: DebtTotalsText? = null,
-    val active: List<DebtPersonCard> = emptyList(),
-    val settled: List<DebtPersonCard> = emptyList(),
+    val active: List<DebtPersonRow> = emptyList(),
+    val settled: List<DebtPersonRow> = emptyList(),
     val isLoading: Boolean = true,
     val loadFailed: Boolean = false,
     val loadError: UiMessage? = null,
 ) {
     val isEmpty: Boolean get() = active.isEmpty() && settled.isEmpty()
 }
+
+/**
+ * One debt of a person. [remaining] carries the sign the debt has for the user: plus when they owe
+ * the user, minus when the user owes them. [inMainCurrencyHint] is only a view and is null for the
+ * main currency, a missing rate or a balance that is not positive.
+ */
+data class DebtLineRow(
+    val debtId: Long,
+    val currencyCode: String,
+    val side: DebtSide,
+    val remaining: DebtSignedText,
+    val inMainCurrencyHint: String?,
+    val state: DebtState,
+    val isBelowZero: Boolean = false,
+)
+
+/**
+ * One entry of a person's history. [amountDisplay] is the change on the debt, principal only, signed
+ * as its effect on what the person comes to; [interestDisplay] is a repayment's interest, kept apart.
+ */
+data class DebtHistoryItem(
+    val entry: Transaction,
+    val debtId: Long,
+    val kind: TransactionRowType,
+    val date: LocalDate,
+    val amountDisplay: String,
+    val interestDisplay: String?,
+)
+
+/** What the Repayment action does on a person's page. */
+sealed interface RepaymentAction {
+    /** Nothing is open, so there is nothing to repay. */
+    data object None : RepaymentAction
+
+    /** One open debt: go straight to its repayment form. */
+    data class Direct(val debtId: Long) : RepaymentAction
+
+    /** Several open debts: ask which one first. */
+    data class Choose(val options: List<DebtLineRow>) : RepaymentAction
+}
+
+/** One person's page: the net, a line per debt and every entry, newest first. */
+data class DebtPersonDetail(
+    val key: String,
+    val name: String,
+    val net: PersonNet,
+    val lines: List<DebtLineRow>,
+    val entries: List<DebtHistoryItem>,
+    val repayment: RepaymentAction,
+    /** An entry on one of this person's debts could not be read; balances are right, the entries are withheld. */
+    val isHistoryUnavailable: Boolean = false,
+)
+
+/** [person] is null once loading ends when nobody has that key any more. */
+data class DebtPersonUiState(
+    val person: DebtPersonDetail? = null,
+    val isLoading: Boolean = true,
+    val loadFailed: Boolean = false,
+    val loadError: UiMessage? = null,
+)

@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import org.aristonis.mywallet.R
 import org.aristonis.mywallet.domain.model.DebtSide
 import org.aristonis.mywallet.ui.icons.WalletIcons
+import java.net.URLEncoder
 
 /** The single argument any editor needs: which row is being edited. */
 const val ARG_ID = "id"
@@ -17,6 +18,12 @@ const val ARG_REPAYMENT_ID = "repaymentId"
 
 /** Optional add-transaction origin, retained with its back-stack entry. */
 const val ARG_DEBT_SIDE = "debtSide"
+
+/** Optional add-transaction origin: the person a debt is being added for, so the form starts with their name. */
+const val ARG_DEBT_COUNTERPARTY = "counterparty"
+
+/** The person page's argument: the name key of the person whose debts it shows. */
+const val ARG_PERSON_KEY = "personKey"
 
 /** Optional add-transaction origin: the account the user came from. Left out, the form picks its own. */
 const val ARG_ACCOUNT_ID = "accountId"
@@ -61,7 +68,7 @@ enum class WalletTab(
     /** The debt-list choice is an optional argument of the existing add form. */
     fun addTransactionPattern(): String =
         "${child(Leaf.ADD_TRANSACTION)}?$ARG_DEBT_SIDE={$ARG_DEBT_SIDE}&$ARG_ACCOUNT_ID={$ARG_ACCOUNT_ID}" +
-            "&$ARG_PAY_CARD={$ARG_PAY_CARD}"
+            "&$ARG_PAY_CARD={$ARG_PAY_CARD}&$ARG_DEBT_COUNTERPARTY={$ARG_DEBT_COUNTERPARTY}"
 
     /** Add transaction with [accountId] already chosen, as from an account's detail page. */
     fun addForAccountRoute(accountId: Long): String = "${child(Leaf.ADD_TRANSACTION)}?$ARG_ACCOUNT_ID=$accountId"
@@ -70,7 +77,16 @@ enum class WalletTab(
     fun payCardRoute(accountId: Long): String =
         "${child(Leaf.ADD_TRANSACTION)}?$ARG_ACCOUNT_ID=$accountId&$ARG_PAY_CARD=true"
 
-    fun addDebtRoute(side: DebtSide): String = "${child(Leaf.ADD_TRANSACTION)}?$ARG_DEBT_SIDE=${side.name}"
+    /** Add transaction on [side]; a [counterparty] starts the form with that name already typed. */
+    fun addDebtRoute(side: DebtSide, counterparty: String? = null): String =
+        "${child(Leaf.ADD_TRANSACTION)}?$ARG_DEBT_SIDE=${side.name}" +
+            (counterparty?.let { "&$ARG_DEBT_COUNTERPARTY=${encodeRouteValue(it)}" } ?: "")
+
+    /** The pattern the graph registers for one person's debts page. */
+    fun personPattern(): String = "${child(Leaf.DEBT_PERSON)}/{$ARG_PERSON_KEY}"
+
+    /** Opens the debts page of the person whose name key is [personKey]. */
+    fun personRoute(personKey: String): String = "${child(Leaf.DEBT_PERSON)}/${encodeRouteValue(personKey)}"
 
     /** The repayment form's pattern: the debt id in the path, the repayment being edited as a query. */
     fun repaymentPattern(): String =
@@ -105,6 +121,7 @@ object Leaf {
     const val SUPPORT = "support"
     const val DEBTS = "debts"
     const val DEBT_DETAIL = "debtDetail"
+    const val DEBT_PERSON = "debtPerson"
     const val RECORD_REPAYMENT = "recordRepayment"
     const val ACCOUNT_DETAIL = "accountDetail"
     const val TRANSACTION_DETAIL = "transactionDetail"
@@ -118,6 +135,9 @@ object Leaf {
     /** Every leaf that edits one row. */
     val withId = listOf(EDIT_TRANSACTION, EDIT_ACCOUNT, DEBT_DETAIL, RECORD_REPAYMENT, EDIT_DEDUCTION,
         ACCOUNT_DETAIL, TRANSACTION_DETAIL)
+
+    /** Every leaf that shows one person, found by name key. */
+    val withPersonKey = listOf(DEBT_PERSON)
 
     /** Leaves that end in one committing action. */
     val forms = setOf(ADD_TRANSACTION, EDIT_TRANSACTION, ADD_ACCOUNT, EDIT_ACCOUNT, BASE_CURRENCY, RECORD_REPAYMENT,
@@ -134,3 +154,9 @@ fun isTopLevel(route: String?): Boolean =
 
 /** Only tab roots wear the navigation bar; Back returns child screens to their owning tab. */
 fun showsNavigationBar(route: String?): Boolean = isTopLevel(route)
+
+/**
+ * A name typed by the user inside a route. A key can hold a slash, a space or a question mark, any of
+ * which would end the route early, so it is percent-encoded (a space as %20, which the router decodes).
+ */
+internal fun encodeRouteValue(value: String): String = URLEncoder.encode(value, Charsets.UTF_8.name()).replace("+", "%20")

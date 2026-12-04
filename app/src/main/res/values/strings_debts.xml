@@ -32,7 +32,6 @@
     <string name="debts_negative">Below zero. Open the debt to review its entries.</string>
     <string name="debts_manage_rates">Manage rates</string>
     <string name="debts_net">Net</string>
-    <string name="debts_net_in_currency">Net in %1$s</string>
     <string name="debts_not_included">Not included: %1$s (no rate)</string>
     <string name="debts_add_i_owe">Add what I owe</string>
     <string name="debts_add_owed_to_me">Add what is owed to me</string>
@@ -77,10 +76,18 @@
         <item quantity="one">%1$d income entry will stay.</item>
         <item quantity="other">%1$d income entries will stay.</item>
     </plurals>
-    <string name="debts_history">History</string>
-    <string name="debts_history_expanded">Expanded</string>
-    <string name="debts_history_collapsed">Collapsed</string>
     <string name="debts_history_interest">Interest: %1$s</string>
     <string name="debts_unchecked_balance">Includes a balance that could not be checked</string>
     <string name="debts_history_unavailable">History unavailable</string>
+    <string name="debts_people">People</string>
+    <string name="debts_net_with">Net with %1$s</string>
+    <string name="debts_by_currency">By currency</string>
+    <string name="debts_all_entries">All entries · %1$d</string>
+    <string name="debts_line_label">%1$s · %2$s</string>
+    <string name="debts_owes_you">owes you</string>
+    <string name="debts_you_owe">you owe</string>
+    <string name="debts_action_lend">Lend</string>
+    <string name="debts_action_borrow">Borrow</string>
+    <string name="debts_action_repayment">Repayment</string>
+    <string name="debts_choose_debt">Which debt?</string>
 </resources>

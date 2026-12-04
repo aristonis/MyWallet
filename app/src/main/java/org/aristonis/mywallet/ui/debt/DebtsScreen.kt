@@ -38,34 +38,28 @@ import org.aristonis.mywallet.ui.message.text
 import org.aristonis.mywallet.ui.theme.WalletTheme
 import org.aristonis.mywallet.ui.window.RefreshOnStart
 
-/** The debts list: one card per person with every currency and both sides, then the two add actions. */
+/** The debts list: the totals, then one row per person with their net, then the two add actions. */
 @Composable
 fun DebtsScreen(
     onDone: () -> Unit,
-    onOpenDebt: (Long) -> Unit,
+    onOpenPerson: (String) -> Unit,
     onManageRates: () -> Unit,
     onAddDebt: (DebtSide) -> Unit,
-    onEditEntry: (Long) -> Unit,
-    onEditRepayment: (debtId: Long, repaymentId: Long) -> Unit,
     viewModel: DebtsViewModel = hiltViewModel(),
 ) {
     RefreshOnStart(viewModel::refreshToday)
     val state by viewModel.state.collectAsStateWithLifecycle()
-    DebtsContent(state, onDone, onOpenDebt, onManageRates, viewModel::retry, onAddDebt,
-        viewModel::toggleHistory, onEditEntry, onEditRepayment)
+    DebtsContent(state, onDone, onOpenPerson, onManageRates, viewModel::retry, onAddDebt)
 }
 
 @Composable
 internal fun DebtsContent(
     state: DebtsUiState,
     onDone: () -> Unit,
-    onOpenDebt: (Long) -> Unit,
+    onOpenPerson: (String) -> Unit,
     onManageRates: () -> Unit,
     onRetry: () -> Unit,
     onAddDebt: (DebtSide) -> Unit,
-    onToggleHistory: (String) -> Unit = {},
-    onEditEntry: (Long) -> Unit = {},
-    onEditRepayment: (debtId: Long, repaymentId: Long) -> Unit = { _, _ -> },
 ) {
     BackHandler(onBack = onDone)
     Scaffold(topBar = { WalletTopAppBar(stringResource(R.string.debts_title), onBack = onDone) }) { padding ->
@@ -81,25 +75,30 @@ internal fun DebtsContent(
             if (state.loadFailed) {
                 item { LoadFailedState((state.loadError ?: UiMessage.DataUnreadable).text(), onRetry) }
             } else {
-                debtRows(state, onOpenDebt, onManageRates, onAddDebt, onToggleHistory, onEditEntry, onEditRepayment)
+                debtRows(state, onOpenPerson, onManageRates, onAddDebt)
             }
         }
     }
 }
 
-private fun LazyListScope.debtRows(state: DebtsUiState, onOpenDebt: (Long) -> Unit,
-    onManageRates: () -> Unit, onAddDebt: (DebtSide) -> Unit, onToggleHistory: (String) -> Unit,
-    onEditEntry: (Long) -> Unit, onEditRepayment: (debtId: Long, repaymentId: Long) -> Unit) {
-    val openEntry = { item: DebtHistoryItem -> openHistoryEntry(item.entry, item.debtId, onEditEntry, onEditRepayment) }
+private fun LazyListScope.debtRows(state: DebtsUiState, onOpenPerson: (String) -> Unit,
+    onManageRates: () -> Unit, onAddDebt: (DebtSide) -> Unit) {
     state.totals?.let { totals -> item { DebtScreenTotalsCard(totals, onManageRates) } }
     if (state.isEmpty) item { Text(stringResource(R.string.debts_empty), Modifier.testTag(DebtsTestTags.EMPTY)) }
-    if (state.active.isNotEmpty()) item { SectionHeader(stringResource(R.string.debts_active_w2)) }
-    items(state.active, key = { "active:${it.key}" }) { DebtPersonCard(it, onOpenDebt, onToggleHistory, openEntry) }
+    if (state.active.isNotEmpty()) item {
+        Box(Modifier.testTag(DebtsTestTags.PEOPLE_HEADER)) { SectionHeader(stringResource(R.string.debts_people)) }
+    }
+    peopleSection(state.active, "active", onOpenPerson)
     if (state.settled.isNotEmpty()) item {
         Box(Modifier.testTag(DebtsTestTags.SETTLED_HEADER)) { SectionHeader(stringResource(R.string.debts_settled)) }
     }
-    items(state.settled, key = { "settled:${it.key}" }) { DebtPersonCard(it, onOpenDebt, onToggleHistory, openEntry) }
+    peopleSection(state.settled, "settled", onOpenPerson)
     item { DebtAddActions(onAddDebt) }
+}
+
+/** The section is part of the key, so a person who settles moves rows instead of reusing one. */
+private fun LazyListScope.peopleSection(people: List<DebtPersonRow>, section: String, onOpenPerson: (String) -> Unit) {
+    items(people, key = { "$section:${it.key}" }) { PersonListRow(it, onOpenPerson) }
 }
 
 @Composable

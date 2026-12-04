@@ -28,6 +28,7 @@ import org.aristonis.mywallet.domain.port.AccountLeg
 import org.aristonis.mywallet.domain.port.LedgerQueries
 import org.aristonis.mywallet.domain.usecase.GetAccountBalances
 import org.aristonis.mywallet.ui.message.UiMessage
+import org.aristonis.mywallet.ui.navigation.ARG_DEBT_COUNTERPARTY
 import org.aristonis.mywallet.ui.navigation.ARG_DEBT_SIDE
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -72,6 +73,7 @@ class AddTransactionViewModelTest {
         base: String = "USD",
         today: () -> LocalDate = { LocalDate.of(2026, 7, 3) },
         initialDebtSide: DebtSide? = null,
+        initialCounterparty: String? = null,
     ) {
         val accountRepo = FakeAccountRepository(accounts)
         val categoryRepo = FakeCategoryRepository(categories)
@@ -93,7 +95,9 @@ class AddTransactionViewModelTest {
             debts = use.debts,
             deductionItems = FakeDeductionItemRepository(),
             categoryRoles = FakeFormRoles(),
-            savedStateHandle = SavedStateHandle(initialDebtSide?.let { mapOf(ARG_DEBT_SIDE to it.name) } ?: emptyMap()),
+            savedStateHandle = SavedStateHandle(
+                listOfNotNull(initialDebtSide?.let { ARG_DEBT_SIDE to it.name },
+                    initialCounterparty?.let { ARG_DEBT_COUNTERPARTY to it }).toMap()),
         )
 
         /** Everything the save stored. */
@@ -116,6 +120,17 @@ class AddTransactionViewModelTest {
         receivable.viewModel.selectType(TransactionType.INCOME)
         advanceUntilIdle()
         assertEquals(TransactionType.INCOME, receivable.viewModel.state.value.type)
+    }
+
+    @Test
+    fun aDebtAddOpenedFromAPersonStartsWithTheirNameAndNoNameWhenNoneWasPassed() = runTest {
+        val lending = Fixture(accounts = listOf(account(1, "USD")), initialDebtSide = DebtSide.OWED_TO_ME,
+            initialCounterparty = "Ali Bin Omar")
+        val plain = Fixture(accounts = listOf(account(2, "USD")), initialDebtSide = DebtSide.I_OWE)
+
+        assertEquals(TransactionType.LEND, lending.viewModel.state.value.type)
+        assertEquals("Ali Bin Omar", lending.viewModel.state.value.counterparty)
+        assertEquals("", plain.viewModel.state.value.counterparty)
     }
 
     /** The account legs of whatever the entry store holds, for the balance probe; nothing else is read. */
