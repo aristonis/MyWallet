@@ -7,28 +7,20 @@ version, live in [`docs/releases/`](docs/releases/): one file per minor version 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [1.4.0] - 2026-12-04
+## [1.4.1] - 2026-12-04
 
 Full notes: [docs/releases/v1_4.md](docs/releases/v1_4.md)
 
-### Added
-- Debts are grouped by person across currencies, with a per-currency overview, base-currency hints
-  at the saved rate and a collapsible history on each card.
-- Make default on Manage accounts chooses the account new entries and repayments start on.
-- Tracking can save or share the period on screen as a PDF report (summary, categories, account
-  balances at start and end, debts at the end), and Home offers last month's report in the first
-  week of a month.
-
 ### Changed
-- Privacy information and App license on About open the pages on aristonis.org in the browser; the
-  offline pages remain the fallback when no browser is installed.
+- The Debts screen lists each person with only their net (green when they owe you, red when you
+  owe them), and tapping a person opens a page with their debts, Lend, Borrow and Repayment.
 
 ### Fixed
-- One unreadable debt entry no longer blanks the Debts screen; only that person's history is hidden
-  and the totals say a balance could not be checked.
+- A person's entries now all show on their page; before, a currency line opened one debt's
+  entries only, so a person with several debts seemed to have a single entry.
 
 ### Notes
-- The database schema and backup format are unchanged from 1.3.x. Export a backup from Settings
+- The database schema and backup format are unchanged from 1.4.0. Export a backup from Settings
   before updating.
 
-[1.4.0]: https://github.com/aristonis/MyWallet/compare/v1.3.1...v1.4.0
+[1.4.1]: https://github.com/aristonis/MyWallet/compare/v1.4.0...v1.4.1
